@@ -1,0 +1,15 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno y secretos
+.env
+.env.*
+
+# Logs y archivos temporales
+*.log
+tmp/
+.DS_Store
+Thumbs.db
+
+# Opcional: si no quieres subir el proyecto de referencia de Firebase
+Reserva_Parqueos_firebase/
