@@ -34,6 +34,7 @@ const optionalAuth = (req, res, next) => {
 // Ruta pública / accesible para aguja vehicular para consultar carnet o correo
 router.get('/by-carnet/:code', userController.getUserByCarnet);
 router.get('/carnet/:code', userController.getUserByCarnet);
+router.get('/account-status/:email', userController.getAccountStatusByEmail);
 
 // Consulta de usuarios: accesible para panel administrativo y validaciones
 router.get('/', optionalAuth, userController.getAllUsers);
@@ -45,6 +46,9 @@ router.put('/profile', optionalAuth, userController.updateProfile);
 // Rutas administrativas que requieren autenticación estricta
 router.use(authMiddleware);
 
+router.post('/admin', userController.createUserAdmin);
+router.post('/bulk-csv', userController.bulkImportUsersCSV);
+router.post('/:id/reactivate', userController.reactivateUser);
 router.put('/:id/role', userController.updateUserRole);
 router.put('/:id/block', userController.toggleBlockUser);
 router.put('/:id/delete', userController.toggleDeleteUser);

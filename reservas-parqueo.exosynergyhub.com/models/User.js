@@ -11,6 +11,14 @@ const User = sequelize.define('User', {
         type: DataTypes.STRING,
         allowNull: false
     },
+    identificacion: {
+        type: DataTypes.STRING(50),
+        allowNull: true
+    },
+    identificacionNorm: {
+        type: DataTypes.STRING(50),
+        allowNull: true
+    },
     email: {
         type: DataTypes.STRING,
         allowNull: false,
@@ -40,6 +48,11 @@ const User = sequelize.define('User', {
         type: DataTypes.STRING,
         defaultValue: 'activo'
     },
+    estadoActivacion: {
+        type: DataTypes.STRING(30),
+        allowNull: true,
+        defaultValue: 'ACTIVO'
+    },
     bloqueado: {
         type: DataTypes.BOOLEAN,
         defaultValue: false
@@ -66,6 +79,18 @@ const User = sequelize.define('User', {
         allowNull: true // JWT firmado permanente
     },
     tokenPerfilFecha: {
+        type: DataTypes.DATE,
+        allowNull: true
+    },
+    tokenActivacion: {
+        type: DataTypes.STRING(128),
+        allowNull: true
+    },
+    tokenActivacionExpira: {
+        type: DataTypes.DATE,
+        allowNull: true
+    },
+    fechaActivacion: {
         type: DataTypes.DATE,
         allowNull: true
     },

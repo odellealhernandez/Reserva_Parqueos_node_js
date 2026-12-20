@@ -265,14 +265,16 @@ async function sendReservationEmail(toOrRes, details = {}) {
                     <td style="padding:18px 20px;">
                       <table width="100%" border="0" cellspacing="0" cellpadding="0">
                         <tr>
-                          <td width="50%" style="padding-bottom:12px;vertical-align:top;">
+                          <td style="padding-bottom:12px;vertical-align:top;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Espacio Asignado:</span>
                             <span style="font-size:18px;font-weight:900;color:#111827;font-family:monospace;display:block;">
                               ${res.spaceCode}
                             </span>
                             <span style="font-size:10px;color:#6B7280;font-weight:500;">${res.zone}</span>
                           </td>
-                          <td width="50%" style="padding-bottom:12px;vertical-align:top;">
+                        </tr>
+                        <tr>
+                          <td style="border-top:1px solid #E5E7EB;padding:12px 0;vertical-align:top;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Placa del Vehículo:</span>
                             <span style="font-size:18px;font-weight:900;color:#111827;font-family:monospace;display:block;">
                               ${res.vehiclePlate}
@@ -281,7 +283,7 @@ async function sendReservationEmail(toOrRes, details = {}) {
                           </td>
                         </tr>
                         <tr>
-                          <td colspan="2" style="border-top:1px solid #E5E7EB;padding-top:12px;">
+                          <td style="border-top:1px solid #E5E7EB;padding-top:12px;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Fecha y Horario Autorizado:</span>
                             <span style="font-size:13px;font-weight:700;color:#1F2937;display:block;margin-top:2px;">
                               📅 ${res.date} &nbsp;•&nbsp; ⏰ ${res.startTime} a ${res.endTime}
@@ -297,10 +299,10 @@ async function sendReservationEmail(toOrRes, details = {}) {
                         <img src="${qrImageUrl}" alt="Código QR de Acceso" width="180" height="180" style="display:block;border-radius:8px;" />
                       </div>
                       <div style="font-size:11px;font-weight:600;color:#4B5563;margin-top:10px;">
-                        Apunta este código hacia el lector de la aguja vehicular
+                        Apunte este código hacia el lector de la aguja vehicular
                       </div>
                       <div style="font-size:10px;color:#9CA3AF;margin-top:2px;">
-                        También puedes dictar su código: <strong>${res.code}</strong>
+                        También puede dictar su código: <strong>${res.code}</strong>
                       </div>
                     </td>
                   </tr>
@@ -421,14 +423,16 @@ async function sendGateEntryEmail(toOrRes, details = {}) {
                     <td style="padding:18px 20px;">
                       <table width="100%" border="0" cellspacing="0" cellpadding="0">
                         <tr>
-                          <td width="50%" style="padding-bottom:12px;vertical-align:top;">
+                          <td style="padding-bottom:12px;vertical-align:top;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Espacio Asignado:</span>
                             <span style="font-size:18px;font-weight:900;color:#111827;font-family:monospace;display:block;">
                               ${res.spaceCode}
                             </span>
                             <span style="font-size:10px;color:#6B7280;font-weight:500;">${res.zone}</span>
                           </td>
-                          <td width="50%" style="padding-bottom:12px;vertical-align:top;">
+                        </tr>
+                        <tr>
+                          <td style="border-top:1px solid #E5E7EB;padding:12px 0;vertical-align:top;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Placa del Vehículo:</span>
                             <span style="font-size:18px;font-weight:900;color:#111827;font-family:monospace;display:block;">
                               ${res.vehiclePlate}
@@ -437,7 +441,7 @@ async function sendGateEntryEmail(toOrRes, details = {}) {
                           </td>
                         </tr>
                         <tr>
-                          <td colspan="2" style="border-top:1px solid #E5E7EB;padding-top:12px;">
+                          <td style="border-top:1px solid #E5E7EB;padding-top:12px;">
                             <span style="font-size:10px;color:#9CA3AF;font-weight:600;text-transform:uppercase;display:block;">Fecha y Horario Autorizado:</span>
                             <span style="font-size:13px;font-weight:700;color:#1F2937;display:block;margin-top:2px;">
                               📅 ${res.date} &nbsp;•&nbsp; ⏰ ${res.startTime} a ${res.endTime}
@@ -1064,6 +1068,18 @@ async function dispatchEmailEvent(action, reserva, extraData = {}) {
     case 'AVISO_INICIO_RESERVA':
     case 'NOTIFICAR_INICIO_RESERVA':
       return await sendUpcomingReservationEmail(res);
+    case 'RESERVA_CANCELADA':
+    case 'CANCELAR_RESERVA':
+      return await sendCancellationEmail(res, extraData);
+    case 'BIENVENIDA_USUARIO_NUEVO':
+      return await sendAccountActivationEmail(res.usuario || res, res.enlaceActivacion, res.fechaExpiracionStr, false);
+    case 'REACTIVAR_USUARIO':
+      return await sendAccountActivationEmail(res.usuario || res, res.enlaceActivacion, res.fechaExpiracionStr, true);
+    case 'CUENTA_ACTIVADA':
+      return await sendAccountActivatedEmail(res.usuario || res);
+    case 'REPORTE_CIERRE_DIARIO':
+    case 'ENVIAR_REPORTE_CIERRE_DIARIO':
+      return await sendClosingReportEmail(res.recipients || [], res.reservations || [], extraData);
     default:
       console.warn(`[EmailService] Acción de correo desconocida: ${action}`);
       return false;
@@ -1113,7 +1129,7 @@ async function sendPasswordResetEmail(userEmail, userName = 'Colaborador', reset
                 <div style="font-size:48px;line-height:1;margin-bottom:12px;">🔐</div>
                 <h2 style="font-size:20px;font-weight:800;color:#111827;margin:0 0 10px 0;">Recuperación de Contraseña</h2>
                 <p style="font-size:14px;color:#4B5563;line-height:1.6;margin:0 0 20px 0;">
-                  Hola <strong>${userName}</strong>, recibimos una solicitud para restablecer la contraseña de tu cuenta en la plataforma de reservas de parqueo.
+                  Hola <strong>${userName}</strong>, recibimos una solicitud para restablecer la contraseña de su cuenta en la plataforma de reservas de parqueo.
                 </p>
                 <div style="margin:24px 0;">
                   <a href="${resetUrl}" style="background-color:#ED1C24;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:12px;display:inline-block;box-shadow:0 4px 12px rgba(237,28,36,0.3);letter-spacing:0.5px;">
@@ -1170,6 +1186,694 @@ async function sendPasswordResetEmail(userEmail, userName = 'Colaborador', reset
   }
 }
 
+/**
+ * =========================================================================
+ * PLANTILLA: RESERVA CANCELADA Y ESPACIO LIBERADO (1 COLUMNA, USTEDEO)
+ * =========================================================================
+ */
+async function sendCancellationEmail(target, extraData = {}) {
+  try {
+    const res = normalizeReservation(target, extraData);
+    if (!res.userEmail || !res.userEmail.includes('@')) return false;
+
+    const { transporter, from } = await getTransporter();
+    const canceladoPor = res.canceladoPor || res.cancelledBy || res.modificadoPor || 'Usuario titular';
+    const dentroDeGracia = res.dentroDeGracia === true;
+    const motivoTexto = res.motivoCancelacion || res.cancelReason || (dentroDeGracia
+      ? 'Cancelación voluntaria dentro del periodo de gracia.'
+      : 'Cancelación anticipada antes del inicio del turno.');
+
+    const asunto = `✅ Reserva Cancelada y Espacio Liberado #${res.code} (${res.spaceCode}) - Banco DV`;
+    const tituloCondicion = res.esPago ? '💳 SIN COBRO APLICADO' : '✓ SIN PENALIZACIÓN';
+    const detalleCondicion = res.esPago
+      ? 'Al haberse cancelado antes del inicio del turno o dentro del periodo de gracia, <strong>no se aplicará ningún cobro ni deducción de planilla</strong> y su cuenta no recibe penalización.'
+      : 'Al haber cancelado oportunamente y liberado el espacio a tiempo, <strong>no se aplica ninguna suspensión ni penalización a su cuenta</strong>.';
+
+    const cuerpoHTML = `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  </head>
+  <body style="margin:0;padding:0;background-color:#F3F4F6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F3F4F6;padding:25px 10px;">
+      <tr>
+        <td align="center">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.08);border:1px solid #E5E7EB;">
+            <tr>
+              <td style="background-color:#0F172A;padding:28px 24px;text-align:center;">
+                <div style="color:#FFFFFF;font-size:22px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin:0;">
+                  BANCO DV
+                </div>
+                <div style="color:#CBD5E1;font-size:12px;font-weight:600;letter-spacing:0.8px;margin-top:4px;text-transform:uppercase;">
+                  Control de Parqueos • Reserva Cancelada y Espacio Liberado
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 28px 12px 28px;text-align:center;">
+                <div style="display:inline-block;padding:6px 16px;background-color:#ECFDF5;border:1px solid #A7F3D0;border-radius:20px;color:#065F46;font-size:12px;font-weight:800;letter-spacing:0.5px;margin-bottom:12px;">
+                  ✅ ESPACIO LIBERADO INMEDIATAMENTE
+                </div>
+                <h2 style="margin:0;font-size:20px;font-weight:800;color:#111827;">
+                  Estimado(a) ${escapeHtmlEmail(res.userName)},
+                </h2>
+                <p style="margin:8px 0 0 0;font-size:13px;color:#4B5563;line-height:1.5;">
+                  Le confirmamos que su reserva de parqueo <strong>#${escapeHtmlEmail(res.code)}</strong> ha sido <strong>CANCELADA</strong> y el espacio <strong>${escapeHtmlEmail(res.spaceCode)}</strong> quedó liberado de inmediato para su uso por otros colaboradores.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 24px 16px 24px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F0FDF4;border:1px solid #BBF7D0;border-left:5px solid #16A34A;border-radius:14px;overflow:hidden;">
+                  <tr>
+                    <td style="padding:14px 18px;">
+                      <div style="font-size:12px;font-weight:900;color:#166534;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;">
+                        ${tituloCondicion}
+                      </div>
+                      <div style="font-size:12px;color:#14532D;line-height:1.55;">
+                        ${detalleCondicion}
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 24px 24px 24px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F9FAFB;border-radius:18px;border:1px solid #E5E7EB;overflow:hidden;">
+                  <tr>
+                    <td style="background-color:#F3F4F6;border-bottom:1px solid #E5E7EB;padding:12px 20px;text-align:center;">
+                      <span style="font-size:11px;font-weight:700;color:#4B5563;text-transform:uppercase;letter-spacing:1px;">
+                        Detalle de Cancelación
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:16px 20px;">
+                      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="line-height:1.45;">
+                        <tr>
+                          <td style="padding:0 0 8px 0;">
+                            <span style="display:block;font-size:10px;color:#6B7280;text-transform:uppercase;font-weight:700;">Código / Espacio:</span>
+                            <span style="display:block;font-size:13px;font-weight:700;color:#111827;font-family:monospace;margin-top:2px;">${escapeHtmlEmail(res.code)} • Espacio ${escapeHtmlEmail(res.spaceCode)}</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="border-top:1px solid #E5E7EB;padding:8px 0;">
+                            <span style="display:block;font-size:10px;color:#6B7280;text-transform:uppercase;font-weight:700;">Fecha y Horario Original:</span>
+                            <span style="display:block;font-size:13px;font-weight:700;color:#111827;margin-top:2px;">📅 ${escapeHtmlEmail(res.date)} • ⏰ ${escapeHtmlEmail(res.startTime)} - ${escapeHtmlEmail(res.endTime)}</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="border-top:1px solid #E5E7EB;padding:8px 0;">
+                            <span style="display:block;font-size:10px;color:#6B7280;text-transform:uppercase;font-weight:700;">Cancelado por:</span>
+                            <span style="display:block;font-size:13px;font-weight:700;color:#111827;margin-top:2px;">${escapeHtmlEmail(canceladoPor)}</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="border-top:1px solid #E5E7EB;padding:8px 0 0 0;">
+                            <span style="display:block;font-size:10px;color:#6B7280;text-transform:uppercase;font-weight:700;">Motivo / Observación:</span>
+                            <span style="display:block;font-size:12px;color:#374151;margin-top:2px;">${escapeHtmlEmail(motivoTexto)}</span>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#F9FAFB;border-top:1px solid #E5E7EB;padding:20px 24px;text-align:center;color:#9CA3AF;font-size:10px;line-height:1.5;">
+                <strong style="color:#6B7280;">Banco DV Costa Rica</strong> • Sistema Automatizado de Parqueos<br>
+                Este es un mensaje institucional generado automáticamente. Por favor no responda a este correo.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+    const cuerpoTextoPlano =
+      `Reserva Cancelada y Espacio Liberado - Banco DV\n` +
+      `Estimado(a) ${res.userName},\n` +
+      `Su reserva #${res.code} en el espacio ${res.spaceCode} (${res.date} ${res.startTime}-${res.endTime}) ha sido cancelada y el espacio quedó liberado de inmediato.\n` +
+      (res.esPago ? 'No se aplicará ningún cobro ni penalización.\n' : 'No se aplicará ninguna penalización a su cuenta.\n') +
+      `Cancelado por: ${canceladoPor}\n` +
+      `Motivo: ${motivoTexto}`;
+
+    const info = await transporter.sendMail({
+      from: `"Banco DV Parqueos" <${from}>`,
+      to: res.userEmail,
+      subject: asunto,
+      text: cuerpoTextoPlano,
+      html: cuerpoHTML
+    });
+    console.log(`[EmailService] Correo de cancelación #${res.code} enviado a ${res.userEmail}:`, info.messageId);
+    return true;
+  } catch (error) {
+    console.error('[EmailService] Error enviando correo de cancelación:', error);
+    return false;
+  }
+}
+
+function escapeHtmlEmail(str) {
+  return String(str === null || str === undefined ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escaparXMLSpreadsheet(val) {
+  return String(val === null || val === undefined ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function formatearFechaDDMMYYYY_CR(fechaISO) {
+  if (!fechaISO || typeof fechaISO !== 'string') return '';
+  const p = fechaISO.split('-');
+  if (p.length !== 3) return fechaISO;
+  return `${p[2]}/${p[1]}/${p[0]}`;
+}
+
+function formatearAcompanantesCarpooling(val) {
+  if (!val) return '';
+  let arr = val;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) arr = parsed;
+      else return val;
+    } catch (_) {
+      return val;
+    }
+  }
+  if (!Array.isArray(arr)) return String(val);
+  return arr.map(item => {
+    if (!item) return '';
+    if (typeof item === 'string') return item.trim();
+    return String(item.nombre || item.name || item.email || '').trim();
+  }).filter(Boolean).join(', ');
+}
+
+function esUltimoDiaDelMesCR(fechaISO) {
+  if (!fechaISO || typeof fechaISO !== 'string') return false;
+  const p = fechaISO.split('-');
+  if (p.length !== 3) return false;
+  const anio = parseInt(p[0], 10);
+  const mes = parseInt(p[1], 10);
+  const dia = parseInt(p[2], 10);
+  if (isNaN(anio) || isNaN(mes) || isNaN(dia)) return false;
+  const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return dia === ultimoDia;
+}
+
+function obtenerClaveEstadoNormalizado(res, fechaHoyCR) {
+  if (!res) return 'ACTIVA';
+  const raw = res.toJSON ? res.toJSON() : res;
+  const st = String(raw.status || '').toLowerCase();
+  if (st === 'ausente') return 'AUSENTE';
+  if (st === 'cancelada' || st === 'cancelled') {
+    if (raw.estadoAsistencia === 'AUSENTE' || String(raw.cancelReason || '').toLowerCase().includes('inasistencia')) {
+      return 'AUSENTE';
+    }
+    return 'CANCELADA';
+  }
+  if (st === 'finalizada' || raw.exitConfirmedAt || raw.vehicleExited) return 'RETIRADO';
+  const hoyStr = fechaHoyCR || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica' }).format(new Date());
+  if (raw.entryConfirmedAt || raw.gateConfirmed) {
+    const horaCR = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Costa_Rica', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    if ((raw.date && raw.date < hoyStr) || (raw.date === hoyStr && raw.endTime && horaCR > String(raw.endTime).slice(0, 5))) {
+      return 'EXCEDIDA';
+    }
+    return 'EN_AGUJA';
+  }
+  const paySt = String(raw.paymentStatus || raw.estadoPago || '').toLowerCase();
+  if (st === 'pending_payment' || paySt.includes('pend. confirm')) {
+    return 'PENDIENTE_PAGO';
+  }
+  return 'ACTIVA';
+}
+
+function resumirEstadosReservasReporte(reservasLista, fechaHoyCR) {
+  const resumen = {
+    total: reservasLista.length,
+    activas: 0,
+    enAguja: 0,
+    retiradas: 0,
+    excedidas: 0,
+    ausentes: 0,
+    canceladas: 0,
+    pendientesPago: 0,
+    gratis: 0,
+    tarifadas: 0,
+    carpooling: 0,
+    totalCobradoCRC: 0
+  };
+  for (const item of reservasLista) {
+    const r = item.toJSON ? item.toJSON() : item;
+    const clave = obtenerClaveEstadoNormalizado(r, fechaHoyCR);
+    if (clave === 'ACTIVA') resumen.activas++;
+    else if (clave === 'EN_AGUJA') resumen.enAguja++;
+    else if (clave === 'RETIRADO') resumen.retiradas++;
+    else if (clave === 'EXCEDIDA') resumen.excedidas++;
+    else if (clave === 'AUSENTE') resumen.ausentes++;
+    else if (clave === 'CANCELADA') resumen.canceladas++;
+    else if (clave === 'PENDIENTE_PAGO') resumen.pendientesPago++;
+
+    const esCarp = Boolean(r.isCarPooling || (r.ParkingSpace && r.ParkingSpace.isCarPooling));
+    const metodo = String(r.paymentMethod || r.metodoPago || 'GRATIS').toUpperCase();
+    const esGratis = r.ParkingSpace ? !!r.ParkingSpace.isGratis : (metodo === 'GRATIS' && Number(r.amount || 0) === 0);
+    if (esCarp) resumen.carpooling++;
+    else if (!esGratis || (metodo && metodo !== 'GRATIS' && metodo !== 'CARPOOLING')) resumen.tarifadas++;
+    else resumen.gratis++;
+
+    const monto = Number(r.amount || r.montoCobrado || r.montoTarifa || 0);
+    if (!isNaN(monto) && monto > 0 && clave !== 'CANCELADA' && clave !== 'AUSENTE') {
+      resumen.totalCobradoCRC += monto;
+    }
+  }
+  return resumen;
+}
+
+function buildExcelSpreadsheetXML(reservasLista, { fechaInicioISO, fechaFinISO, resumen, nombreBase, esMensual = false } = {}) {
+  const hoyCR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica' }).format(new Date());
+  const fIni = fechaInicioISO || hoyCR;
+  const fFin = fechaFinISO || fIni;
+  const resResumen = resumen || resumirEstadosReservasReporte(reservasLista, hoyCR);
+  const tituloPeriodo = esMensual
+    ? `Cierre Mensual del ${formatearFechaDDMMYYYY_CR(fIni)} al ${formatearFechaDDMMYYYY_CR(fFin)}`
+    : (fIni === fFin ? `Al ${formatearFechaDDMMYYYY_CR(fIni)}` : `Del ${formatearFechaDDMMYYYY_CR(fIni)} al ${formatearFechaDDMMYYYY_CR(fFin)}`);
+
+  const ahoraCR = new Date().toLocaleString('es-CR', { timeZone: 'America/Costa_Rica' });
+  const xmlRowsResumen = [
+    ['BANCO DV - REPORTE DE CIERRE DE PARQUEO', ''],
+    ['Período del Reporte', tituloPeriodo],
+    ['Generado en', `${ahoraCR} (CR)`],
+    ['Total de Reservas', resResumen.total],
+    ['Activas / Confirmadas', resResumen.activas],
+    ['En Aguja / Ingresadas', resResumen.enAguja],
+    ['Retiradas (Completadas)', resResumen.retiradas],
+    ['Excedidas en Parqueo', resResumen.excedidas],
+    ['Ausentes', resResumen.ausentes],
+    ['Canceladas', resResumen.canceladas],
+    ['Pendiente Confirmación Pago', resResumen.pendientesPago],
+    ['Espacios Gratuitos', resResumen.gratis],
+    ['Espacios Tarifados', resResumen.tarifadas],
+    ['Carpooling', resResumen.carpooling],
+    ['Monto Total Estimado (CRC)', resResumen.totalCobradoCRC]
+  ];
+
+  const encabezados = [
+    'Código', 'Estado Normalizado', 'Estado Raw', 'Fecha', 'Hora Inicio', 'Hora Fin',
+    'Espacio', 'Zona', 'Titular', 'Identificación', 'Correo', 'Placa', 'Modelo',
+    'Carpooling', 'Acompañantes Carpooling', 'Método Pago', 'Estado Pago', 'Monto (CRC)',
+    'Ingreso Aguja', 'Retiro Aguja', 'Fecha Cancelación', 'Motivo / Notas'
+  ];
+
+  const buildRow = (cells, styleId) => {
+    let out = '<Row>';
+    for (const val of cells) {
+      const isNum = typeof val === 'number' && !isNaN(val);
+      const attrStyle = styleId ? ` ss:StyleID="${styleId}"` : '';
+      out += `<Cell${attrStyle}><Data ss:Type="${isNum ? 'Number' : 'String'}">${escaparXMLSpreadsheet(val)}</Data></Cell>`;
+    }
+    return out + '</Row>';
+  };
+
+  const rowsDetalle = reservasLista.map(item => {
+    const r = item.toJSON ? item.toJSON() : item;
+    const estadoNorm = obtenerClaveEstadoNormalizado(r, hoyCR);
+    const spaceCode = r.spaceCode || (r.ParkingSpace && r.ParkingSpace.spaceCode) || '';
+    const zone = r.zone || (r.ParkingSpace && r.ParkingSpace.zone) || '';
+    const titular = r.userName || (r.User && r.User.name) || '';
+    const identificacion = r.userIdentificacion || (r.User && r.User.identificacion) || '';
+    const email = r.userEmail || (r.User && r.User.email) || '';
+    return [
+      r.reservationCode || r.code || '',
+      estadoNorm,
+      r.status || '',
+      r.date || '',
+      r.startTime ? String(r.startTime).slice(0, 5) : '',
+      r.endTime ? String(r.endTime).slice(0, 5) : '',
+      spaceCode,
+      zone,
+      titular,
+      identificacion,
+      email,
+      r.vehiclePlate || '',
+      r.vehicleModel || '',
+      r.isCarPooling ? 'SI' : 'NO',
+      formatearAcompanantesCarpooling(r.carpoolingCompaneros || r.acompanantesCarpooling),
+      r.paymentMethod || 'GRATIS',
+      r.paymentStatus || '',
+      Number(r.amount || 0),
+      r.entryConfirmedAt ? new Date(r.entryConfirmedAt).toLocaleString('es-CR', { timeZone: 'America/Costa_Rica' }) : '',
+      r.exitConfirmedAt ? new Date(r.exitConfirmedAt).toLocaleString('es-CR', { timeZone: 'America/Costa_Rica' }) : '',
+      r.cancelledAt ? new Date(r.cancelledAt).toLocaleString('es-CR', { timeZone: 'America/Costa_Rica' }) : '',
+      r.cancelReason || r.notes || ''
+    ];
+  });
+
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<?mso-application progid="Excel.Sheet"?>\n' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n' +
+    '<Styles>' +
+    '<Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#ED1C27" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="13" ss:Color="#0F172A"/></Style>' +
+    '</Styles>\n' +
+    '<Worksheet ss:Name="Resumen"><Table>\n' +
+    buildRow(xmlRowsResumen[0], 'Title') + '\n' +
+    xmlRowsResumen.slice(1).map(r => buildRow(r)).join('\n') +
+    '\n</Table></Worksheet>\n' +
+    '<Worksheet ss:Name="Detalle_Reservas"><Table>\n' +
+    buildRow(encabezados, 'Header') + '\n' +
+    rowsDetalle.map(r => buildRow(r)).join('\n') +
+    '\n</Table></Worksheet>\n</Workbook>';
+
+  const fIniFmt = formatearFechaDDMMYYYY_CR(fIni).replace(/\//g, '-');
+  const fFinFmt = formatearFechaDDMMYYYY_CR(fFin).replace(/\//g, '-');
+  const mmYyyy = fIni.length >= 7 ? `${fIni.slice(5, 7)}-${fIni.slice(0, 4)}` : fFinFmt;
+  const filename = (nombreBase || (esMensual
+    ? `Reporte_Cierre_Mensual_${mmYyyy}`
+    : (fIni === fFin ? `Reporte_Cierre_Diario_${fIniFmt}` : `Reporte_Reservas_${fIniFmt}_al_${fFinFmt}`))) + '.xls';
+
+  return { xml, filename, resumen: resResumen };
+}
+
+/**
+ * =========================================================================
+ * PLANTILLA: ACTIVACIÓN / REACTIVACIÓN DE CUENTA (1 COLUMNA, USTEDEO)
+ * =========================================================================
+ */
+async function sendAccountActivationEmail(usuario, enlaceActivacion, fechaExpiracionStr, esReactivacion = false) {
+  try {
+    const destinatario = usuario && usuario.email;
+    if (!destinatario || !destinatario.includes('@')) return false;
+
+    const { transporter, from } = await getTransporter();
+    const nombreUsuario = usuario.nombre || usuario.name || 'Colaborador';
+    const rolRaw = usuario.rol || usuario.role || 'USUARIO_ESTANDAR';
+    const mapaRoles = {
+      SUPER_ADMIN: 'Super Administrador',
+      ADMIN_PARQUEO: 'Administrador de Parqueo',
+      USUARIO_AGUJA: 'Operador de Aguja Vehicular',
+      USUARIO_ESTANDAR: 'Colaborador Estándar'
+    };
+    const rolLegible = mapaRoles[rolRaw] || rolRaw;
+    const placa = String(usuario.vehiculoPlaca || usuario.vehiclePlate || usuario.placa || '').trim();
+    const modelo = String(usuario.vehiculoModelo || usuario.vehicleModel || usuario.modelo || '').trim();
+    const vehiculoStr = placa ? (placa + (modelo ? ` • ${modelo}` : '')) : modelo;
+    const expiracionTexto = fechaExpiracionStr || '72 horas desde el envío';
+
+    const nombreSafe = escapeHtmlEmail(nombreUsuario);
+    const emailSafe = escapeHtmlEmail(destinatario);
+    const rolSafe = escapeHtmlEmail(rolLegible);
+    const vehiculoSafe = escapeHtmlEmail(vehiculoStr);
+    const expiracionSafe = escapeHtmlEmail(expiracionTexto);
+    const enlaceSafe = escapeHtmlEmail(enlaceActivacion);
+
+    const asunto = esReactivacion === true
+      ? '🔄 Reactivación de Acceso — Sistema de Parqueos DV (Válido 3 días)'
+      : '🔐 Bienvenido al Sistema de Parqueos DV — Active su cuenta (Válido 3 días)';
+
+    const badgeEstadoHTML = esReactivacion === true
+      ? '<div style="display:inline-block;padding:6px 14px;background-color:#FEF3C7;border:1px solid #FDE68A;border-radius:20px;color:#92400E;font-size:12px;font-weight:800;letter-spacing:0.5px;margin-bottom:12px;">🔄 REACTIVACIÓN DE CUENTA • VIGENCIA 3 DÍAS</div>'
+      : '<div style="display:inline-block;padding:6px 14px;background-color:#ECFDF5;border:1px solid #A7F3D0;border-radius:20px;color:#065F46;font-size:12px;font-weight:800;letter-spacing:0.5px;margin-bottom:12px;">🔐 ALTA DE USUARIO • ACTIVACIÓN REQUERIDA</div>';
+
+    const tituloAccion = esReactivacion === true
+      ? 'Su acceso ha sido reactivado'
+      : 'Bienvenido al Sistema de Parqueos DV';
+
+    const subtituloAccion = esReactivacion === true
+      ? 'Un administrador ha habilitado nuevamente su cuenta en el Sistema de Parqueos DV. Para completar la reactivación, debe abrir el enlace seguro y definir de inmediato su nueva contraseña personal.'
+      : 'Se ha creado su cuenta en el Sistema de Parqueos DV. Para comenzar a gestionar sus reservas de estacionamiento, abra el enlace seguro y cree de inmediato su contraseña personal para ingresar al sistema.';
+
+    const bloqueVehiculoHTML = vehiculoSafe
+      ? `<tr><td style="border-top:1px solid #1E293B;padding-top:12px;"><span style="font-size:10px;color:#94A3B8;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;display:block;">Vehículo Registrado:</span><span style="font-size:14px;font-weight:800;color:#F8FAFC;font-family:monospace;display:block;margin-top:3px;">🚗 ${vehiculoSafe}</span></td></tr>`
+      : '';
+
+    const cuerpoHTML = `
+  <!DOCTYPE html>
+  <html>
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+  <body style="margin:0;padding:0;background-color:#F3F4F6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F3F4F6;padding:25px 10px;">
+      <tr><td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.08);border:1px solid #E5E7EB;">
+          <tr><td style="background-color:#ED1C27;padding:28px 24px;text-align:center;">
+            <div style="color:#FFFFFF;font-size:22px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;">BANCO DV</div>
+            <div style="color:#FEE2E2;font-size:12px;font-weight:600;letter-spacing:0.8px;margin-top:4px;text-transform:uppercase;">Sistema de Parqueos DV • Gestión de Acceso</div>
+          </td></tr>
+          <tr><td style="padding:28px 28px 14px 28px;text-align:center;">
+            ${badgeEstadoHTML}
+            <h2 style="margin:0;font-size:20px;font-weight:800;color:#111827;">¡Hola, ${nombreSafe}!</h2>
+            <p style="margin:6px 0 0 0;font-size:14px;font-weight:700;color:#ED1C27;">${tituloAccion}</p>
+            <p style="margin:8px 0 0 0;font-size:13px;color:#4B5563;line-height:1.55;">${subtituloAccion}</p>
+          </td></tr>
+          <tr><td style="padding:8px 24px 16px 24px;">
+            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#0b1120;border-radius:18px;border:1px solid #1E293B;overflow:hidden;">
+              <tr><td style="background-color:#111827;border-bottom:1px solid #1E293B;padding:12px 20px;text-align:left;">
+                <span style="font-size:10px;font-weight:800;color:#F87171;text-transform:uppercase;letter-spacing:1px;">Credenciales y Perfil Asignado</span>
+              </td></tr>
+              <tr><td style="padding:18px 20px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                  <tr><td style="padding-bottom:12px;">
+                    <span style="font-size:10px;color:#94A3B8;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;display:block;">Correo Asignado:</span>
+                    <span style="font-size:13px;font-weight:700;color:#FFFFFF;word-break:break-all;display:block;margin-top:3px;">${emailSafe}</span>
+                  </td></tr>
+                  <tr><td style="border-top:1px solid #1E293B;padding-top:12px;padding-bottom:12px;">
+                    <span style="font-size:10px;color:#94A3B8;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;display:block;">Rol en el Sistema:</span>
+                    <span style="display:inline-block;margin-top:4px;padding:3px 10px;background-color:#1E293B;border:1px solid #334155;border-radius:12px;font-size:11px;font-weight:700;color:#93C5FD;">${rolSafe}</span>
+                  </td></tr>
+                  ${bloqueVehiculoHTML}
+                </table>
+              </td></tr>
+            </table>
+          </td></tr>
+          <tr><td style="padding:0 24px 16px 24px;">
+            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#FFFBEB;border:1px solid #FCD34D;border-left:5px solid #DC2626;border-radius:14px;">
+              <tr><td style="padding:14px 16px;">
+                <div style="font-size:11px;font-weight:900;color:#B91C1C;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;">⚠️ VIGENCIA LIMITADA: VÁLIDO POR 3 DÍAS</div>
+                <div style="font-size:12px;color:#78350F;line-height:1.55;">
+                  Este enlace de activación es válido por <strong>3 días</strong> (vence: <strong>${expiracionSafe}</strong>, hora de Costa Rica).<br>
+                  Si no completa la activación y creación de su contraseña dentro de este plazo, su cuenta se <strong>bloqueará automáticamente</strong> y deberá solicitar una reactivación al Administrador de Parqueos.
+                </div>
+              </td></tr>
+            </table>
+          </td></tr>
+          <tr><td align="center" style="padding:6px 28px 14px 28px;">
+            <a href="${enlaceSafe}" target="_blank" style="display:inline-block;width:85%;max-width:340px;padding:15px 20px;background-color:#ED1C27;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:800;border-radius:14px;box-shadow:0 4px 12px rgba(237,28,39,0.3);text-align:center;">
+              Activar Cuenta y Crear Contraseña
+            </a>
+            <p style="margin:10px 0 0 0;font-size:11px;color:#6B7280;line-height:1.45;">Al abrir este enlace se le solicitará crear de inmediato su contraseña personal para ingresar al sistema.</p>
+          </td></tr>
+          <tr><td style="padding:4px 24px 22px 24px;">
+            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F9FAFB;border:1px solid #E5E7EB;border-radius:12px;">
+              <tr><td style="padding:12px 14px;text-align:left;">
+                <div style="font-size:10px;font-weight:700;color:#6B7280;text-transform:uppercase;margin-bottom:4px;">¿Problemas con el botón? Copie y pegue este enlace en su navegador:</div>
+                <div style="font-size:11px;color:#0b1120;font-family:monospace;word-break:break-all;">${enlaceSafe}</div>
+              </td></tr>
+            </table>
+          </td></tr>
+          <tr><td style="background-color:#0b1120;border-top:1px solid #1E293B;padding:20px 24px;text-align:center;color:#94A3B8;font-size:10px;line-height:1.5;">
+            <strong style="color:#FFFFFF;">Banco DV Costa Rica</strong> • Sistema Automatizado de Parqueos<br>
+            Este es un mensaje institucional generado automáticamente. Por favor no responda a este correo.
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body></html>`;
+
+    const cuerpoTextoPlano =
+      `${esReactivacion ? 'Reactivación de Acceso - Sistema de Parqueos DV' : 'Bienvenido al Sistema de Parqueos DV'}\n\n` +
+      `Hola, ${nombreUsuario}.\nCorreo asignado: ${destinatario}\nRol: ${rolLegible}\n` +
+      (vehiculoStr ? `Vehículo: ${vehiculoStr}\n` : '') +
+      `\nActive su cuenta en: ${enlaceActivacion}\n\n` +
+      `Vence: ${expiracionTexto} (hora de Costa Rica).`;
+
+    const info = await transporter.sendMail({
+      from: `"Banco DV Parqueos" <${from}>`,
+      to: destinatario,
+      subject: asunto,
+      text: cuerpoTextoPlano,
+      html: cuerpoHTML
+    });
+    console.log(`[EmailService] Correo de activación enviado a ${destinatario}:`, info.messageId);
+    return true;
+  } catch (error) {
+    console.error('[EmailService] Error enviando correo de activación:', error);
+    return false;
+  }
+}
+
+/**
+ * =========================================================================
+ * PLANTILLA: CUENTA ACTIVADA (1 COLUMNA, USTEDEO)
+ * =========================================================================
+ */
+async function sendAccountActivatedEmail(usuario) {
+  try {
+    const destinatario = usuario && usuario.email;
+    if (!destinatario || !destinatario.includes('@')) return false;
+
+    const { transporter, from } = await getTransporter();
+    const nombreUsuario = usuario.nombre || usuario.name || 'Colaborador';
+    const rolRaw = usuario.rol || usuario.role || 'USUARIO_ESTANDAR';
+    const mapaRoles = {
+      SUPER_ADMIN: 'Super Administrador',
+      ADMIN_PARQUEO: 'Administrador de Parqueo',
+      USUARIO_AGUJA: 'Operador de Aguja Vehicular',
+      USUARIO_ESTANDAR: 'Colaborador Estándar'
+    };
+    const rolLegible = mapaRoles[rolRaw] || rolRaw;
+    const baseUrl = process.env.APP_URL || 'https://reservas-parqueo.exosynergyhub.com';
+
+    const asunto = '✅ Cuenta Activada — Sistema de Parqueos DV';
+    const cuerpoHTML = `
+  <!DOCTYPE html>
+  <html>
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+  <body style="margin:0;padding:0;background-color:#F3F4F6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F3F4F6;padding:25px 10px;">
+      <tr><td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.08);border:1px solid #E5E7EB;">
+          <tr><td style="background-color:#ED1C27;padding:28px 24px;text-align:center;">
+            <div style="color:#FFFFFF;font-size:22px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;">BANCO DV</div>
+            <div style="color:#FEE2E2;font-size:12px;font-weight:600;letter-spacing:0.8px;margin-top:4px;text-transform:uppercase;">Sistema de Parqueos DV • Cuenta Activa</div>
+          </td></tr>
+          <tr><td style="padding:28px 28px 16px 28px;text-align:center;">
+            <div style="display:inline-block;padding:6px 14px;background-color:#ECFDF5;border:1px solid #A7F3D0;border-radius:20px;color:#065F46;font-size:12px;font-weight:800;margin-bottom:12px;">✅ ACTIVACIÓN COMPLETADA</div>
+            <h2 style="margin:0;font-size:20px;font-weight:800;color:#111827;">¡Excelente, ${escapeHtmlEmail(nombreUsuario)}!</h2>
+            <p style="margin:8px 0 0 0;font-size:13px;color:#4B5563;line-height:1.55;">
+              Su cuenta con correo <strong>${escapeHtmlEmail(destinatario)}</strong> (${escapeHtmlEmail(rolLegible)}) ha sido activada correctamente. Ya puede ingresar al sistema y gestionar sus reservas de parqueo.
+            </p>
+          </td></tr>
+          <tr><td align="center" style="padding:8px 28px 28px 28px;">
+            <a href="${baseUrl}" target="_blank" style="display:inline-block;width:85%;max-width:300px;padding:14px 20px;background-color:#0F172A;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:800;border-radius:14px;text-align:center;">
+              Ingresar al Sistema de Parqueos
+            </a>
+          </td></tr>
+          <tr><td style="background-color:#F9FAFB;border-top:1px solid #E5E7EB;padding:18px 24px;text-align:center;color:#9CA3AF;font-size:10px;">
+            <strong style="color:#6B7280;">Banco DV Costa Rica</strong> • Sistema Automatizado de Parqueos
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body></html>`;
+
+    const info = await transporter.sendMail({
+      from: `"Banco DV Parqueos" <${from}>`,
+      to: destinatario,
+      subject: asunto,
+      text: `Su cuenta en el Sistema de Parqueos DV (${destinatario}) ha sido activada. Ingrese en ${baseUrl}`,
+      html: cuerpoHTML
+    });
+    console.log(`[EmailService] Correo cuenta activada enviado a ${destinatario}:`, info.messageId);
+    return true;
+  } catch (error) {
+    console.error('[EmailService] Error enviando correo de cuenta activada:', error);
+    return false;
+  }
+}
+
+/**
+ * =========================================================================
+ * REPORTE DE CIERRE DIARIO / MENSUAL / RANGO CON ADJUNTO EXCEL (.xls XML)
+ * =========================================================================
+ */
+async function sendClosingReportEmail(recipients, reservations, opts = {}) {
+  const hoyCR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica' }).format(new Date());
+  let fechaInicio = String(opts.fechaInicio || hoyCR).trim();
+  let fechaFin = String(opts.fechaFin || fechaInicio).trim();
+  if (fechaFin < fechaInicio) [fechaInicio, fechaFin] = [fechaFin, fechaInicio];
+  const esMensual = opts.tipoReporte === 'MENSUAL' || opts.esMensual === true;
+  const horaCierreTurno = opts.horaCierreTurno || '';
+
+  const destUnicos = [...new Set((Array.isArray(recipients) ? recipients : [recipients])
+    .map(e => String(e || '').trim().toLowerCase())
+    .filter(e => e && e.includes('@')))];
+
+  if (!Array.isArray(reservations) || reservations.length === 0) {
+    return { enviado: false, motivo: 'SIN_RESERVAS', fechaInicio, fechaFin, totalReservas: 0 };
+  }
+  if (destUnicos.length === 0) {
+    return { enviado: false, motivo: 'SIN_DESTINATARIOS', fechaInicio, fechaFin, totalReservas: reservations.length };
+  }
+
+  try {
+    const { transporter, from } = await getTransporter();
+    const resumen = resumirEstadosReservasReporte(reservations, hoyCR);
+    const { xml, filename } = buildExcelSpreadsheetXML(reservations, {
+      fechaInicioISO: fechaInicio,
+      fechaFinISO: fechaFin,
+      resumen,
+      esMensual
+    });
+
+    const esDiaUnico = !esMensual && fechaInicio === fechaFin;
+    const periodoTxt = esDiaUnico
+      ? formatearFechaDDMMYYYY_CR(fechaInicio)
+      : `del ${formatearFechaDDMMYYYY_CR(fechaInicio)} al ${formatearFechaDDMMYYYY_CR(fechaFin)}`;
+    const tituloEncabezado = esMensual
+      ? `Reporte cierre mensual ${periodoTxt}`
+      : (esDiaUnico ? `Reporte cierre diario al ${periodoTxt}` : `Reporte de reservas ${periodoTxt}`);
+    const subtituloTxt = esMensual
+      ? `Cierre operativo mensual ${periodoTxt}${horaCierreTurno ? ` · Fin de último turno (${horaCierreTurno} hrs)` : ''}`
+      : (esDiaUnico
+        ? `Cierre operativo diario al ${periodoTxt}${horaCierreTurno ? ` · Fin de último turno (${horaCierreTurno} hrs)` : ''}`
+        : `Reporte consolidado de reservas ${periodoTxt}`);
+
+    const html = `
+  <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+    <div style="background:#C8102E;color:#ffffff;padding:20px 24px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">Banco DV · Control de Parqueos</div>
+      <h2 style="margin:6px 0 4px;font-size:20px;font-weight:800;color:#ffffff;">${escapeHtmlEmail(tituloEncabezado)}</h2>
+      <div style="font-size:12px;color:#fee2e2;">${escapeHtmlEmail(subtituloTxt)}</div>
+    </div>
+    <div style="padding:20px 24px;color:#0f172a;font-size:14px;line-height:1.5;">
+      <p style="margin:0 0 14px;">Estimado(a) administrador(a), se adjunta en formato Excel el detalle completo de todas las reservas registradas en el período con todos sus estados de auditoría.</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+        <tr><td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;">Total de reservas</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:800;">${resumen.total}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">Retiradas (completadas en aguja)</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.retiradas}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">En aguja / Ingresadas</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.enAguja}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">Activas / Pendientes de ingreso</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.activas}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">Excedidas</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.excedidas}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">Ausentes</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.ausentes}</td></tr>
+        <tr><td style="border-bottom:1px solid #e2e8f0;color:#475569;">Canceladas</td><td style="border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${resumen.canceladas}</td></tr>
+        <tr><td style="color:#475569;">Pendiente confirmación pago</td><td style="text-align:right;font-weight:700;">${resumen.pendientesPago}</td></tr>
+      </table>
+      <p style="margin:14px 0 0;font-size:12px;color:#64748b;">El archivo adjunto contiene las pestañas <strong>Resumen</strong> y <strong>Detalle_Reservas</strong> listas para abrir en Microsoft Excel.</p>
+    </div>
+  </div>`;
+
+    const info = await transporter.sendMail({
+      from: `"Banco DV Parqueos" <${from}>`,
+      to: destUnicos.join(', '),
+      subject: `📊 ${tituloEncabezado} - Banco DV`,
+      text: `${tituloEncabezado}. Total reservas: ${resumen.total}. Se adjunta archivo Excel (${filename}).`,
+      html,
+      attachments: [{
+        filename,
+        content: Buffer.from(xml, 'utf8'),
+        contentType: 'application/vnd.ms-excel'
+      }]
+    });
+    console.log(`[EmailService] Reporte cierre enviado a ${destUnicos.join(', ')} (${filename}):`, info.messageId);
+    return { enviado: true, messageId: info.messageId, filename, destinatarios: destUnicos, totalReservas: resumen.total, resumen };
+  } catch (error) {
+    console.error('[EmailService] Error enviando reporte de cierre:', error);
+    return { enviado: false, motivo: 'ERROR_SMTP', error: error.message, totalReservas: reservations.length };
+  }
+}
+
 module.exports = {
   getTransporter,
   sendReservationEmail,
@@ -1177,6 +1881,15 @@ module.exports = {
   sendNoShowEmail,
   sendExpiringSoonEmail,
   sendUpcomingReservationEmail,
+  sendCancellationEmail,
+  sendAccountActivationEmail,
+  sendAccountActivatedEmail,
+  sendClosingReportEmail,
+  buildExcelSpreadsheetXML,
+  esUltimoDiaDelMesCR,
+  obtenerClaveEstadoNormalizado,
+  resumirEstadosReservasReporte,
+  formatearAcompanantesCarpooling,
   sendPasswordResetEmail,
   dispatchEmailEvent
 };

@@ -1,4 +1,21 @@
-const { CalendarException, SystemConfig } = require('../models');
+const bcrypt = require('bcrypt');
+const { CalendarException, SystemConfig, ParkingSpace, Reservation, User } = require('../models');
+
+const defaultSpaces = [
+    { spaceCode: 'A-01', orden: 1, zone: 'ZONA-ESTE', isCovered: true, isVIPOnly: false, isGratis: true, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'A-02', orden: 2, zone: 'ZONA-ESTE', isCovered: true, isVIPOnly: false, isGratis: true, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'A-03', orden: 3, zone: 'ZONA-ESTE', isCovered: true, isVIPOnly: false, isGratis: true, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'A-04', orden: 4, zone: 'ZONA-ESTE', isCovered: true, isVIPOnly: false, isGratis: true, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'A-05', orden: 5, zone: 'ZONA-ESTE', isCovered: true, isVIPOnly: false, isGratis: true, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-01', orden: 6, zone: 'ZONA-OESTE', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-02', orden: 7, zone: 'ZONA-OESTE', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-03', orden: 8, zone: 'ZONA-OESTE', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-04', orden: 9, zone: 'ZONA-OESTE', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'C-01', orden: 10, zone: 'ZONA-NORTE', isCovered: true, isVIPOnly: true, isGratis: true, isCarPooling: true, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'C-02', orden: 11, zone: 'ZONA-NORTE', isCovered: true, isVIPOnly: true, isGratis: true, isCarPooling: true, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-05', orden: 12, zone: 'ZONA-SUR', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false },
+    { spaceCode: 'B-06', orden: 13, zone: 'ZONA-SUR', isCovered: false, isVIPOnly: false, isGratis: false, isCarPooling: false, turnoPermitido: 'TODOS', inMaintenance: false }
+];
 
 const defaultSystemConfigs = {
     diasSemana: [
@@ -170,5 +187,110 @@ exports.runCronCheck = async (req, res) => {
     } catch (error) {
         console.error('Error al ejecutar cron manual:', error);
         res.status(500).json({ status: 'error', message: error.message || 'Error al ejecutar cron' });
+    }
+};
+
+/**
+ * Reinicio general de fábrica de MariaDB (Espacios, Parámetros, Cupos, Feriados y Reservas).
+ * Conserva intactas las cuentas de usuario/administrador.
+ * Exige rol SUPER_ADMIN / ADMIN_PARQUEO, palabra exacta "INICIAR" y contraseña válida del admin en sesión.
+ */
+exports.factoryResetMariaDB = async (req, res) => {
+    try {
+        const requesterRole = String((req.user && (req.user.role || req.user.rol || (req.user.user && req.user.user.role))) || '').toUpperCase();
+        if (requesterRole !== 'SUPER_ADMIN' && requesterRole !== 'ADMIN_PARQUEO') {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Permiso denegado. Solo un Administrador puede ejecutar la inicialización de fábrica.'
+            });
+        }
+
+        const { password, confirmWord } = req.body || {};
+        if (String(confirmWord || '').trim() !== 'INICIAR') {
+            return res.status(400).json({
+                status: 'error',
+                message: 'Debe escribir exactamente la palabra "INICIAR" para confirmar el reinicio de fábrica.'
+            });
+        }
+
+        if (!password || typeof password !== 'string') {
+            return res.status(400).json({
+                status: 'error',
+                message: 'Debe ingresar su contraseña de administrador para confirmar.'
+            });
+        }
+
+        const requesterId = req.user && (req.user.id || (req.user.user && req.user.user.id));
+        const requesterEmail = req.user && (req.user.email || (req.user.user && req.user.user.email));
+        let adminUser = null;
+        if (requesterId) {
+            adminUser = await User.findByPk(requesterId);
+        } else if (requesterEmail) {
+            adminUser = await User.findOne({ where: { email: String(requesterEmail).trim().toLowerCase() } });
+        }
+
+        if (!adminUser) {
+            return res.status(401).json({ status: 'error', message: 'No se pudo verificar la cuenta del administrador en sesión.' });
+        }
+
+        const passOk = await bcrypt.compare(password, adminUser.password);
+        if (!passOk) {
+            return res.status(401).json({ status: 'error', message: 'Contraseña de administrador incorrecta.' });
+        }
+
+        // 1. Ejecutar migraciones actualizadas (columnas e índices Fase 2)
+        const runMigrations = require('../run-migrations');
+        const migrationRes = await runMigrations();
+
+        // 2. Limpiar tablas operativas en orden seguro de llaves foráneas (conservando users)
+        const deletedReservations = await Reservation.destroy({ where: {} });
+        const deletedExceptions = await CalendarException.destroy({ where: {} });
+        const deletedConfigs = await SystemConfig.destroy({ where: {} });
+        const deletedSpaces = await ParkingSpace.destroy({ where: {} });
+
+        // Liberar bloqueos temporales en memoria
+        try {
+            const spaceController = require('./spaceController');
+            if (typeof spaceController.releaseAllLocksDirect === 'function') {
+                spaceController.releaseAllLocksDirect();
+            }
+        } catch (_) {}
+
+        // 3. Poblar datos oficiales actualizados
+        await ParkingSpace.bulkCreate(defaultSpaces);
+
+        const configRows = Object.keys(defaultSystemConfigs).map(key => {
+            const val = defaultSystemConfigs[key];
+            return {
+                configKey: key,
+                configValue: typeof val === 'object' ? JSON.stringify(val) : String(val)
+            };
+        });
+        await SystemConfig.bulkCreate(configRows);
+        await CalendarException.bulkCreate(defaultExceptions);
+
+        console.log(`[FactoryReset] ✅ Reinicio de fábrica ejecutado por ${adminUser.email}. Eliminadas: ${deletedReservations} reservas, ${deletedSpaces} espacios, ${deletedConfigs} configs, ${deletedExceptions} excepciones.`);
+
+        res.json({
+            status: 'success',
+            message: 'Tablas de MariaDB reiniciadas e inicializadas de fábrica exitosamente (se conservaron las cuentas de usuario).',
+            resumen: {
+                migracion: migrationRes ? migrationRes.status : 'ok',
+                eliminadas: {
+                    reservas: deletedReservations,
+                    espacios: deletedSpaces,
+                    configuraciones: deletedConfigs,
+                    excepciones: deletedExceptions
+                },
+                creadas: {
+                    espacios: defaultSpaces.length,
+                    configuraciones: configRows.length,
+                    excepciones: defaultExceptions.length
+                }
+            }
+        });
+    } catch (error) {
+        console.error('[FactoryReset] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error durante la inicialización de fábrica: ' + error.message });
     }
 };

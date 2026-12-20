@@ -13,5 +13,6 @@ router.post('/exceptions', configController.createException);
 router.delete('/exceptions/:id', configController.deleteException);
 router.put('/system', configController.updateConfig);
 router.post('/run-cron', configController.runCronCheck);
+router.post('/factory-reset', configController.factoryResetMariaDB);
 
 module.exports = router;

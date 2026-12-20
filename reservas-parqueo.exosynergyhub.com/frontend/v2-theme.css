@@ -1,0 +1,1189 @@
+/* ==========================================================================
+   DV PARQUEOS — V2 THEME (Prototipo 2: Tarjetas Táctiles & Bottom-Sheets)
+   Activado cuando <body class="v2-app"> está presente en public/index2.html.
+   ========================================================================== */
+
+:root {
+  --brand-red: #ed1c27;
+  --brand-red-dark: #c8102e;
+  --brand-red-soft: #fef2f2;
+  --brand-red-border: #fecaca;
+  --bg-app: #f8fafc;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --border: #e2e8f0;
+  --border-input: #cbd5e1;
+  --ink: #0f172a;
+  --muted: #475569;
+  --muted-light: #64748b;
+
+  --emerald-text: #065f46;
+  --emerald-bg: #ecfdf5;
+  --emerald-border: #6ee7b7;
+  --amber-text: #92400e;
+  --amber-bg: #fffbeb;
+  --amber-border: #fcd34d;
+  --sky-text: #075985;
+  --sky-bg: #f0f9ff;
+  --sky-border: #7dd3fc;
+  --rose-text: #991b1b;
+  --rose-bg: #fef2f2;
+  --rose-border: #fca5a5;
+  --purple-text: #5b21b6;
+  --purple-bg: #f5f3ff;
+  --purple-border: #c4b5fd;
+  --teal-text: #115e59;
+  --teal-bg: #f0fdfa;
+  --teal-border: #5eead4;
+
+  --target-size: 44px;
+  --bottom-bar-height: 4.75rem;
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 20px 44px -10px rgba(15, 23, 42, 0.2);
+
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.5rem;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 48px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   1. Base Tipográfica, Safe Areas y Reglas de Accesibilidad (modern-web-guidance)
+   -------------------------------------------------------------------------- */
+
+html:has(body.v2-app) {
+  scroll-padding-bottom: calc(var(--bottom-bar-height) + 1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  html:has(body.v2-app) {
+    scroll-padding-bottom: 1.5rem;
+  }
+}
+
+body.v2-app {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--bg-app);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.v2-app :where(h1, h2, h3) {
+  text-wrap: balance;
+  letter-spacing: -0.015em;
+}
+
+body.v2-app :where(p, li) {
+  text-wrap: pretty;
+}
+
+body.v2-app :where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+body.v2-app :where(img, video, svg) {
+  max-inline-size: 100%;
+}
+
+body.v2-app :focus-visible {
+  outline: 3px solid var(--brand-red);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Controles Táctiles y Formularios Accesibles
+   -------------------------------------------------------------------------- */
+
+body.v2-app :is(
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], .v2-compact-input),
+  select:not(.v2-compact-input),
+  textarea:not(.v2-compact-input)
+) {
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+  border-radius: 0.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+body.v2-app :is(input[type="date"], input[type="time"]) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (pointer: coarse) {
+  body.v2-app :is(
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], .v2-compact-input),
+    select:not(.v2-compact-input),
+    textarea:not(.v2-compact-input)
+  ) {
+    min-height: 52px;
+  }
+}
+
+body.v2-app input[type="checkbox"]:not(.sr-only),
+body.v2-app input[type="radio"]:not(.sr-only) {
+  min-width: 22px;
+  min-height: 22px;
+  accent-color: var(--brand-red);
+  cursor: pointer;
+}
+
+body.v2-app :is(input, select, textarea):user-invalid {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+/* Textareas amplios y auto-ajustables para parámetros legales e instrucciones de pago */
+body.v2-app textarea.param-textarea-auto {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-height: 168px;
+  max-height: 360px;
+  min-block-size: 8lh;
+  max-block-size: 18lh;
+  line-height: 1.55;
+  resize: vertical;
+  overflow-y: auto;
+}
+
+@media (pointer: fine) {
+  body.v2-app textarea.param-textarea-auto {
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  body.v2-app textarea.param-textarea-auto {
+    min-height: 215px;
+    max-height: 440px;
+    min-block-size: 10lh;
+    max-block-size: 20lh;
+  }
+}
+
+body.v2-app :where(
+  button:not(.v2-icon-xs),
+  [role="button"],
+  .tab-btn,
+  .subtab-btn,
+  .mob-tab-btn,
+  .horario-btn,
+  .zona-btn,
+  .filtro-usuario-btn,
+  .filter-chip
+) {
+  min-height: var(--target-size);
+}
+
+/* --------------------------------------------------------------------------
+   3. Barra Discreta de Versión V2 y Cabecera Corporativa Sólida
+   -------------------------------------------------------------------------- */
+
+body.v2-app .v2-version-bar {
+  background-color: var(--ink);
+  color: #e2e8f0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-block: 0.35rem;
+  padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+  font-size: 0.8rem;
+}
+
+body.v2-app .v2-version-bar-inner,
+body.v2-app .v2-version-bar > div {
+  max-inline-size: 1600px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+body.v2-app .v2-version-bar .v2-version-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
+}
+
+body.v2-app .v2-version-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+body.v2-app .v2-version-bar a:hover {
+  background-color: var(--brand-red);
+  border-color: var(--brand-red);
+}
+
+body.v2-app > header {
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Isotipo corporativo DV rojo sólido (sin gradientes negro/rojo) */
+body.v2-app > header a > div:first-child,
+body.v2-app .v2-brand-badge {
+  background-color: var(--brand-red) !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(237, 28, 39, 0.26);
+}
+
+body.v2-app > header #headerUserProfilePill {
+  min-height: var(--target-size);
+  border-radius: 1rem;
+  border-color: var(--border);
+}
+
+body.v2-app > header #btnAuthGoogle {
+  min-height: var(--target-size);
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   4. Navegación Desktop (>= 1024px) y Barra Inferior Táctil Móvil (< 1024px)
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 1024px) {
+  body.v2-app #headerDesktopNavRow {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 0.55rem;
+    border-top: 1px solid var(--border);
+  }
+
+  body.v2-app #headerDesktopNavRow nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  body.v2-app #headerDesktopNavRow :is(.tab-btn, #tabBtnEscanear) {
+    min-height: var(--target-size);
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: 0.9rem;
+    font-weight: 700;
+    border: 1.5px solid transparent;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  body.v2-app #headerDesktopNavRow .tab-btn:is(.bg-red-50, [aria-current="page"], .is-active) {
+    background-color: var(--brand-red-soft);
+    border-color: var(--brand-red-border);
+    color: var(--brand-red-dark);
+    box-shadow: var(--shadow-sm);
+  }
+
+  body.v2-app #headerDesktopNavRow #tabBtnAdmin:is(.bg-purple-50, [aria-current="page"], .is-active) {
+    background-color: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-text);
+  }
+
+  body.v2-app #headerDesktopNavRow #misReservasCount {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding-inline: 0.4rem;
+    border-radius: 999px;
+    background-color: var(--brand-red);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-grid;
+    place-items: center;
+  }
+
+  body.v2-app #mobileBottomNav {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  body.v2-app #headerDesktopNavRow {
+    display: none !important;
+  }
+
+  body.v2-app main {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body.v2-app #mobileBottomNav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    background-color: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+    padding-top: 0.45rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    gap: 0.35rem;
+  }
+
+  body.v2-app #mobileBottomNav .mob-tab-btn:not(.hidden) {
+    position: relative;
+    flex: 1 1 0;
+    min-height: var(--target-size);
+    min-width: var(--target-size);
+    padding: 0.45rem 0.35rem;
+    border-radius: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  body.v2-app #mobileBottomNav .mob-tab-btn:is(.is-active, [aria-current="page"]) {
+    background-color: var(--brand-red-soft);
+    color: var(--brand-red);
+    font-weight: 800;
+  }
+
+  body.v2-app #mobileBottomNav .mob-tab-btn:is(.is-active, [aria-current="page"])::before {
+    content: "";
+    position: absolute;
+    top: 0.15rem;
+    width: 1.75rem;
+    height: 3px;
+    border-radius: 999px;
+    background-color: var(--brand-red);
+  }
+
+  body.v2-app #toast {
+    bottom: calc(var(--bottom-bar-height) + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Mantener compatibilidad total con modo exclusivo Aguja */
+body.v2-app.modo-aguja #headerDesktopNavRow,
+body.v2-app.modo-aguja #mobileBottomNav {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Hero Card Blanca (#fff) Alto Contraste & Selector de Fecha (#v2HeroCard)
+   -------------------------------------------------------------------------- */
+
+body.v2-app :is(#v2HeroCard, .v2-hero-card) {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #0f172a;
+  border-radius: var(--radius-xl);
+  padding: 1.35rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  container: hero / inline-size;
+}
+
+body.v2-app :is(#v2HeroCard, .v2-hero-card) :is(h1, h2, h3) {
+  color: #0f172a !important;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+body.v2-app :is(#v2HeroCard, .v2-hero-card) p {
+  color: #475569 !important;
+  font-size: 0.95rem;
+  margin-top: 0.65rem;
+  line-height: 1.55;
+}
+
+body.v2-app #v2HeroLibresBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+body.v2-app #v2HeroLibresText {
+  color: #0f172a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+body.v2-app #v2DaySwitcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+  background-color: #ffffff;
+  padding: 0;
+  border-radius: 1rem;
+  border: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+
+body.v2-app #v2DaySwitcher #inputFecha {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+  font-weight: 700;
+  text-align: center;
+  padding: 0.65rem 0.75rem;
+  line-height: 1.25;
+}
+
+body.v2-app #v2DaySwitcher #inputFecha::-webkit-date-and-time-value {
+  text-align: center;
+  min-height: 1.25em;
+}
+
+@container hero (inline-size > 38rem) {
+  body.v2-app #v2DaySwitcher {
+    grid-template-columns: repeat(2, minmax(7.25rem, 1fr)) minmax(10.5rem, 1.2fr);
+  }
+
+  body.v2-app #v2DaySwitcher #inputFecha {
+    grid-column: auto;
+  }
+}
+
+body.v2-app #v2DaySwitcher :is(#btnHoy, #btnManana) {
+  min-height: var(--target-size);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+body.v2-app #v2DaySwitcher :is(#btnHoy, #btnManana):hover:not(:disabled) {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+body.v2-app #v2DaySwitcher :is(#btnHoy, #btnManana):is(
+  [aria-pressed="true"],
+  .is-active,
+  .bg-red-600,
+  .bg-red-700,
+  .border-red-600
+) {
+  background-color: var(--brand-red) !important;
+  color: #ffffff !important;
+  border-color: var(--brand-red) !important;
+  box-shadow: 0 4px 12px rgba(237, 28, 39, 0.24);
+}
+
+body.v2-app #v2DaySwitcher :is(#btnHoy, #btnManana):disabled {
+  background-color: #f1f5f9 !important;
+  color: #64748b !important;
+  border-color: #e2e8f0 !important;
+  opacity: 0.85;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   6. Selector de Turnos Apilable (Prototipo 2: #v2ShiftGrid / .v2-shift-grid)
+   -------------------------------------------------------------------------- */
+
+body.v2-app #wrapperSelectorTurnos :is(#v2ShiftGrid, .v2-shift-grid) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  body.v2-app #wrapperSelectorTurnos :is(#v2ShiftGrid, .v2-shift-grid) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia) {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia) :is(#lblHorarioManana, #lblHorarioTarde, #lblHorarioTodoDia) {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia):hover:not(:disabled) {
+  border-color: var(--brand-red-border);
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia):is(
+  [aria-pressed="true"],
+  .is-active,
+  .bg-red-50,
+  .bg-red-600,
+  .border-red-600,
+  .bg-blue-50,
+  .border-blue-600
+):not(:disabled) {
+  background-color: var(--brand-red) !important;
+  border-color: var(--brand-red-dark) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(237, 28, 39, 0.24);
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia):is(
+  [aria-pressed="true"],
+  .is-active,
+  .bg-red-50,
+  .bg-red-600,
+  .border-red-600,
+  .bg-blue-50,
+  .border-blue-600
+):not(:disabled) :is(#lblHorarioManana, #lblHorarioTarde, #lblHorarioTodoDia, div, span) {
+  color: #ffffff !important;
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia):is(
+  [aria-pressed="true"],
+  .is-active,
+  .bg-red-50,
+  .bg-red-600,
+  .border-red-600,
+  .bg-blue-50,
+  .border-blue-600
+):not(:disabled) :is(span.rounded-full, span.rounded-xl) {
+  background-color: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+}
+
+body.v2-app #wrapperSelectorTurnos :is(#btnHorarioManana, #btnHorarioTarde, #btnHorarioTodoDia):disabled {
+  background-color: #f1f5f9 !important;
+  border-color: var(--border) !important;
+  color: #94a3b8 !important;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   7. Tarjetas de Bahía, Listado Rápido, Selector Móvil y Mis Reservas
+   -------------------------------------------------------------------------- */
+
+body.v2-app #mobileViewSelector {
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+body.v2-app #mobileViewSelector :is(#mobile-tab-map, #mobile-tab-list) {
+  min-height: var(--target-size);
+  font-size: 0.85rem;
+  border-radius: 0.75rem;
+}
+
+body.v2-app #panel-croquis,
+body.v2-app #panel-lista {
+  background-color: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+body.v2-app .zona-btn {
+  min-height: var(--target-size);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border: 1.5px solid var(--border);
+}
+
+body.v2-app .bay-card,
+body.v2-app .v2-bay-card {
+  background-color: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.05rem;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+body.v2-app :is(.bay-card, .v2-bay-card).is-available {
+  border-color: var(--emerald-border);
+  background-color: #f0fdf4;
+}
+
+body.v2-app :is(.bay-card, .v2-bay-card).is-occupied {
+  border-color: var(--amber-border);
+  background-color: #fffef7;
+}
+
+body.v2-app :is(.bay-card, .v2-bay-card).is-ingate {
+  border-color: var(--sky-border);
+  background-color: #f8fcff;
+}
+
+body.v2-app :is(.bay-card, .v2-bay-card).is-exceeded {
+  border-color: var(--rose-border);
+  background-color: #fff8f8;
+}
+
+body.v2-app :is(.bay-card, .v2-bay-card).is-retired {
+  border-color: var(--teal-border);
+  background-color: #f7fefe;
+}
+
+body.v2-app #slots-list-container > div {
+  border-radius: 1rem;
+}
+
+body.v2-app #misReservasLista > div {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* --------------------------------------------------------------------------
+   8. 15 Modales como Bottom-Sheets Deslizables en Móvil (<= 767px)
+   -------------------------------------------------------------------------- */
+
+@keyframes v2SheetSlideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0.92;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+body.v2-app :is(
+  #modalReserva,
+  #modalTerminosPlanilla,
+  #modalVerComprobante,
+  #modalExito,
+  #modalModificarReserva,
+  #modalPopUpDetalleReserva,
+  #modalDetallePase,
+  #modalEscanearQR,
+  #modalCRUD,
+  #modalGuiaFirebase,
+  #modalPerfilUsuario,
+  #modalAuth,
+  #modalAccionesUsuario,
+  #modalNuevoUsuario,
+  #modalActivarCuenta
+) {
+  overscroll-behavior: contain;
+}
+
+body.v2-app :is(
+  #modalReserva,
+  #modalTerminosPlanilla,
+  #modalVerComprobante,
+  #modalExito,
+  #modalModificarReserva,
+  #modalPopUpDetalleReserva,
+  #modalDetallePase,
+  #modalEscanearQR,
+  #modalCRUD,
+  #modalGuiaFirebase,
+  #modalPerfilUsuario,
+  #modalAuth,
+  #modalAccionesUsuario,
+  #modalNuevoUsuario,
+  #modalActivarCuenta
+) > div {
+  overscroll-behavior: contain;
+}
+
+body.v2-app .v2-sheet-drag-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.45rem 0 0.35rem;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+body.v2-app .v2-sheet-drag-zone.dragging {
+  cursor: grabbing;
+}
+
+body.v2-app .v2-sheet-handle {
+  width: 3rem;
+  height: 0.32rem;
+  border-radius: 999px;
+  background-color: #cbd5e1;
+  transition: background-color 0.15s ease, width 0.15s ease;
+  pointer-events: none;
+}
+
+body.v2-app .v2-sheet-drag-zone.dragging .v2-sheet-handle {
+  width: 3.75rem;
+  background-color: #94a3b8;
+}
+
+@media (min-width: 768px) {
+  body.v2-app .v2-sheet-drag-zone,
+  body.v2-app .v2-sheet-handle {
+    display: none !important;
+  }
+}
+
+/* Botones de cierre en modales más grandes y accesibles (Desktop y Móvil) */
+body.v2-app .v2-modal-close-x {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.35rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+  z-index: 20;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body.v2-app .v2-modal-close-x:not(.v2-modal-close-x--dark) {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+body.v2-app .v2-modal-close-x:not(.v2-modal-close-x--dark):hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+body.v2-app .v2-modal-close-x.v2-modal-close-x--dark {
+  background-color: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+}
+
+body.v2-app .v2-modal-close-x.v2-modal-close-x--dark:hover {
+  background-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+body.v2-app .v2-modal-close-x svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+body.v2-app .v2-modal-close-action {
+  min-height: 46px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  body.v2-app .v2-modal-close-x {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+    font-size: 1.5rem !important;
+  }
+
+  body.v2-app .v2-modal-close-x svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  body.v2-app .v2-modal-close-action {
+    min-height: 48px;
+    font-size: 0.94rem;
+  }
+}
+
+@media (max-width: 767px) {
+  body.v2-app :is(
+    #modalReserva,
+    #modalTerminosPlanilla,
+    #modalVerComprobante,
+    #modalExito,
+    #modalModificarReserva,
+    #modalPopUpDetalleReserva,
+    #modalDetallePase,
+    #modalEscanearQR,
+    #modalCRUD,
+    #modalGuiaFirebase,
+    #modalPerfilUsuario,
+    #modalAuth,
+    #modalAccionesUsuario,
+    #modalNuevoUsuario,
+    #modalActivarCuenta
+  ):not(.hidden) {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+
+  body.v2-app :is(
+    #modalReserva,
+    #modalTerminosPlanilla,
+    #modalVerComprobante,
+    #modalExito,
+    #modalModificarReserva,
+    #modalPopUpDetalleReserva,
+    #modalDetallePase,
+    #modalEscanearQR,
+    #modalCRUD,
+    #modalGuiaFirebase,
+    #modalPerfilUsuario,
+    #modalAuth,
+    #modalAccionesUsuario,
+    #modalNuevoUsuario,
+    #modalActivarCuenta
+  ) > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    border-radius: 1.5rem 1.5rem 0 0 !important;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px)) !important;
+    animation: v2SheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+    will-change: transform;
+  }
+
+  body.v2-app :is(
+    #modalReserva,
+    #modalTerminosPlanilla,
+    #modalVerComprobante,
+    #modalExito,
+    #modalModificarReserva,
+    #modalPopUpDetalleReserva,
+    #modalDetallePase,
+    #modalEscanearQR,
+    #modalCRUD,
+    #modalGuiaFirebase,
+    #modalPerfilUsuario,
+    #modalAuth,
+    #modalAccionesUsuario,
+    #modalNuevoUsuario,
+    #modalActivarCuenta
+  ) > div:not(:has(> .v2-sheet-handle)):not(:has(> .v2-sheet-drag-zone))::before {
+    content: "";
+    display: block;
+    width: 3rem;
+    height: 0.32rem;
+    border-radius: 999px;
+    background-color: #cbd5e1;
+    margin: 0.45rem auto 0.65rem;
+    flex-shrink: 0;
+  }
+
+  /* Botones de cierre en modales con área táctil mínima accesible */
+  body.v2-app :is(
+    #modalReserva,
+    #modalTerminosPlanilla,
+    #modalVerComprobante,
+    #modalExito,
+    #modalModificarReserva,
+    #modalPopUpDetalleReserva,
+    #modalDetallePase,
+    #modalEscanearQR,
+    #modalCRUD,
+    #modalGuiaFirebase,
+    #modalPerfilUsuario,
+    #modalAuth,
+    #modalAccionesUsuario,
+    #modalNuevoUsuario,
+    #modalActivarCuenta
+  ) button[onclick*="cerrar"] {
+    min-width: var(--target-size);
+    min-height: var(--target-size);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Panel de Administración: Subnavegación, Cupos y Tablas a Tarjetas (< 1024px)
+   -------------------------------------------------------------------------- */
+
+body.v2-app #adminNavTabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-block: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+}
+
+body.v2-app .subtab-btn {
+  min-height: var(--target-size);
+  padding: 0.6rem 0.95rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.v2-app .subtab-btn:is(.bg-red-600, [aria-selected="true"], .is-active) {
+  background-color: var(--brand-red) !important;
+  color: #ffffff !important;
+  border-color: var(--brand-red-dark) !important;
+  box-shadow: 0 4px 12px rgba(237, 28, 39, 0.22);
+}
+
+/* Subview Cupos: Tabla en Desktop (>= 1024px) vs Tarjetas Táctiles en Móvil (< 1024px) */
+@media (min-width: 1024px) {
+  body.v2-app #subviewCupos .v2-cupos-table-wrap {
+    display: block !important;
+  }
+
+  body.v2-app #subviewCupos #adminCuposMobileList {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  body.v2-app #adminNavTabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  body.v2-app #adminNavTabs .subtab-btn {
+    flex: 1 1 calc(50% - 0.5rem);
+    justify-content: center;
+  }
+
+  body.v2-app #subviewCupos .v2-cupos-table-wrap {
+    display: none !important;
+  }
+
+  body.v2-app #subviewCupos #adminCuposMobileList {
+    display: grid !important;
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+    padding: 0.85rem;
+  }
+
+  body.v2-app .v2-cupo-mobile-card {
+    background-color: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  body.v2-app .v2-cupo-mobile-card :is(input, select) {
+    min-height: 48px;
+    font-size: max(1rem, 1em);
+  }
+
+  /* Subview Diagnóstico: Tabla transformada en tarjetas con data-label */
+  body.v2-app #subviewDiagnostico .v2-diag-table {
+    display: block;
+    width: 100%;
+  }
+
+  body.v2-app #subviewDiagnostico .v2-diag-table thead {
+    display: none;
+  }
+
+  body.v2-app #subviewDiagnostico .v2-diag-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  body.v2-app #subviewDiagnostico .v2-diag-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    padding: 1rem;
+    box-shadow: var(--shadow-sm);
+  }
+
+  body.v2-app #subviewDiagnostico .v2-diag-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+    border: 0;
+    text-align: right;
+    font-size: 0.9rem;
+  }
+
+  body.v2-app #subviewDiagnostico .v2-diag-table tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    color: var(--muted-light);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Legibilidad y aire en subviews Admin en móvil */
+  body.v2-app :is(
+    #subviewReservas,
+    #subviewUsuarios,
+    #subviewEspacios,
+    #subviewExcepciones,
+    #subviewParametros,
+    #subviewReporteria
+  ) > div {
+    border-radius: var(--radius-lg);
+  }
+
+  body.v2-app :is(
+    #subviewReservas,
+    #subviewUsuarios,
+    #subviewEspacios,
+    #subviewExcepciones,
+    #subviewParametros,
+    #subviewDiagnostico,
+    #subviewReporteria
+  ) p {
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  body.v2-app :is(
+    #adminReservasMobileList,
+    #adminUsuariosMobileList,
+    #adminExcepcionesLista
+  ) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.85rem;
+  }
+
+  body.v2-app :is(
+    #adminReservasMobileList,
+    #adminUsuariosMobileList,
+    #adminExcepcionesLista
+  ) > div {
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    padding: 1rem;
+    background-color: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  body.v2-app #adminEspaciosGrid {
+    gap: 0.85rem;
+  }
+
+  body.v2-app #adminEspaciosGrid > div {
+    padding: 1rem;
+    border-radius: var(--radius-lg);
+  }
+
+  body.v2-app :is(
+    #subviewReservas,
+    #subviewUsuarios,
+    #subviewEspacios,
+    #subviewExcepciones,
+    #subviewParametros,
+    #subviewDiagnostico,
+    #subviewReporteria
+  ) button {
+    min-height: var(--target-size);
+    font-size: 0.875rem;
+  }
+}

@@ -19,7 +19,7 @@ const PORT = process.env.PORT || 3000;
 
 // Middlewares
 app.use(cors({ exposedHeaders: ['X-Renewed-Token'] }));
-app.use(express.json()); // Para parsear JSON
+app.use(express.json({ limit: '5mb' })); // Para parsear JSON (incluye cargas CSV)
 app.use(express.urlencoded({ extended: true }));
 
 // Servir frontend estático de forma flexible (soporta estructura local y de hosting)
@@ -148,6 +148,12 @@ sequelize.authenticate()
             ['reservations', 'fechaAprobacionPago', 'DATETIME NULL'],
 
             // users
+            ['users', 'identificacion', 'VARCHAR(50) NULL'],
+            ['users', 'identificacionNorm', 'VARCHAR(50) NULL'],
+            ['users', 'estadoActivacion', "VARCHAR(30) NULL DEFAULT 'ACTIVO'"],
+            ['users', 'tokenActivacion', 'VARCHAR(128) NULL'],
+            ['users', 'tokenActivacionExpira', 'DATETIME NULL'],
+            ['users', 'fechaActivacion', 'DATETIME NULL'],
             ['users', 'codigoCarnet', 'VARCHAR(20) NULL'],
             ['users', 'tokenPerfil', 'TEXT NULL'],
             ['users', 'tokenPerfilFecha', 'DATETIME NULL'],

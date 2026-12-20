@@ -1,5 +1,6 @@
 const cron = require('node-cron');
-const { Reservation, User, ParkingSpace, SystemConfig } = require('../models');
+const https = require('https');
+const { Reservation, User, ParkingSpace, SystemConfig, CalendarException } = require('../models');
 const emailService = require('./emailService');
 const { Op } = require('sequelize');
 
@@ -50,6 +51,39 @@ function calcularFinBloqueo(diasHabiles = 2) {
 }
 
 /**
+ * Desbloquea automáticamente en MariaDB a los usuarios cuya suspensión temporal
+ * (bloqueadoHasta) ya venció respecto a la fecha/hora actual.
+ */
+const unlockExpiredUsers = async () => {
+    try {
+        const now = new Date();
+        const [updatedCount] = await User.update(
+            {
+                bloqueado: false,
+                bloqueadoHasta: null,
+                motivoBloqueo: null
+            },
+            {
+                where: {
+                    bloqueado: true,
+                    bloqueadoHasta: {
+                        [Op.ne]: null,
+                        [Op.lte]: now
+                    }
+                }
+            }
+        );
+        if (updatedCount > 0) {
+            console.log(`[Cron Job] ✅ ${updatedCount} usuario(s) desbloqueado(s) automáticamente por vencimiento de suspensión.`);
+        }
+        return updatedCount;
+    } catch (err) {
+        console.warn('[Cron Job] Advertencia desbloqueando usuarios vencidos:', err.message);
+        return 0;
+    }
+};
+
+/**
  * Ejecuta la verificación de reservas para marcar inasistencias (No-Show)
  * y despachar avisos automáticos de 15 minutos (próximo inicio y vencimiento).
  */
@@ -57,6 +91,9 @@ const runReservationCheck = async () => {
     const todayStr = getCostaRicaToday();
     const nowMs = Date.now();
     console.log(`[Cron Job] Ejecutando revisión de reservas para fecha Costa Rica (${todayStr}): ${new Date().toLocaleString('es-CR', { timeZone: 'America/Costa_Rica' })}`);
+
+    // Desbloquear siempre usuarios cuya suspensión temporal ya expiró (incluso si el cron de ausencias está pausado)
+    await unlockExpiredUsers();
 
     try {
         // Consultar configuraciones del sistema en MariaDB
@@ -300,6 +337,216 @@ const runReservationCheck = async () => {
     }
 };
 
+/**
+ * Ejecuta y envía el reporte de cierre diario / mensual / por rango de fechas en Excel a administradores.
+ */
+const runClosingReport = async ({ fechaInicio, fechaFin, estadoFiltro = 'TODOS', recipients = null, tipoReporte = 'DIARIO' } = {}) => {
+    const todayStr = getCostaRicaToday();
+    let fIni = String(fechaInicio || todayStr).trim();
+    let fFin = String(fechaFin || fIni).trim();
+    if (fFin < fIni) [fIni, fFin] = [fFin, fIni];
+    const filtroEstado = String(estadoFiltro || 'TODOS').toUpperCase();
+
+    let reservas;
+    try {
+        reservas = await Reservation.findAll({
+            where: {
+                date: { [Op.between]: [fIni, fFin] }
+            },
+            include: [
+                { model: User, attributes: ['id', 'name', 'email', 'role', 'identificacion'], required: false },
+                { model: ParkingSpace, required: false }
+            ],
+            order: [['date', 'ASC'], ['startTime', 'ASC']]
+        });
+    } catch (qErr) {
+        console.warn('[ClosingReport] Fallback sin columna identificacion:', qErr.message);
+        reservas = await Reservation.findAll({
+            where: {
+                date: { [Op.between]: [fIni, fFin] }
+            },
+            include: [
+                { model: User, attributes: ['id', 'name', 'email', 'role'], required: false },
+                { model: ParkingSpace, required: false }
+            ],
+            order: [['date', 'ASC'], ['startTime', 'ASC']]
+        });
+    }
+
+    if (filtroEstado && filtroEstado !== 'TODOS') {
+        reservas = reservas.filter(r => emailService.obtenerClaveEstadoNormalizado(r, todayStr) === filtroEstado);
+    }
+
+    let destinatarios = [];
+    if (Array.isArray(recipients) && recipients.length > 0) {
+        destinatarios = recipients;
+    } else if (typeof recipients === 'string' && recipients.trim()) {
+        destinatarios = recipients.split(',').map(s => s.trim()).filter(Boolean);
+    } else {
+        const admins = await User.findAll({
+            where: {
+                role: { [Op.in]: ['SUPER_ADMIN', 'ADMIN_PARQUEO'] },
+                eliminado: { [Op.ne]: true },
+                bloqueado: { [Op.ne]: true }
+            },
+            attributes: ['email']
+        });
+        destinatarios = admins.map(a => a.email).filter(Boolean);
+    }
+
+    return await emailService.sendClosingReportEmail(destinatarios, reservas, {
+        fechaInicio: fIni,
+        fechaFin: fFin,
+        tipoReporte,
+        esMensual: tipoReporte === 'MENSUAL'
+    });
+};
+
+/**
+ * Envía una petición POST JSON siguiendo redirecciones (compatible con Google Apps Script Web App
+ * y versiones de Node.js con o sin fetch global).
+ */
+function postJsonFollowRedirects(urlStr, payloadObj, redirectsLeft = 3) {
+    const bodyStr = JSON.stringify(payloadObj);
+    if (typeof fetch === 'function') {
+        return fetch(urlStr, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: bodyStr,
+            redirect: 'follow'
+        }).then(async (resp) => ({ ok: resp.ok, status: resp.status }));
+    }
+    return new Promise((resolve, reject) => {
+        try {
+            const parsed = new URL(urlStr);
+            const req = https.request({
+                hostname: parsed.hostname,
+                port: parsed.port || 443,
+                path: parsed.pathname + parsed.search,
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(bodyStr)
+                }
+            }, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
+                    res.resume();
+                    return resolve(postJsonFollowRedirects(res.headers.location, payloadObj, redirectsLeft - 1));
+                }
+                res.resume();
+                resolve({ ok: res.statusCode >= 200 && res.statusCode < 400, status: res.statusCode });
+            });
+            req.on('error', reject);
+            req.write(bodyStr);
+            req.end();
+        } catch (err) {
+            reject(err);
+        }
+    });
+}
+
+/**
+ * Ejecuta respaldo completo de datos (MariaDB → Google Sheets vía Webhook GAS)
+ * sin enviar correos electrónicos duplicados.
+ */
+const runGoogleSheetsBackup = async () => {
+    try {
+        const configs = await SystemConfig.findAll();
+        const configMap = {};
+        configs.forEach(c => {
+            let val = c.configValue;
+            if (val && typeof val === 'string' && (val.startsWith('{') || val.startsWith('['))) {
+                try { val = JSON.parse(val); } catch (_) {}
+            }
+            configMap[c.configKey] = val;
+        });
+
+        const webhookUrl = String(configMap.webhookUrl || '').trim();
+        if (!webhookUrl || !webhookUrl.startsWith('https://script.google.com/')) {
+            return { enviado: false, motivo: 'SIN_WEBHOOK' };
+        }
+
+        const [reservasRaw, espaciosRaw, usuariosRaw, excepcionesRaw] = await Promise.all([
+            Reservation.findAll({
+                include: [
+                    { model: User, attributes: ['id', 'name', 'email', 'role'], required: false },
+                    { model: ParkingSpace, required: false }
+                ],
+                order: [['createdAt', 'ASC']]
+            }),
+            ParkingSpace.findAll({ order: [['orden', 'ASC']] }),
+            User.findAll({
+                attributes: { exclude: ['password'] },
+                order: [['name', 'ASC']]
+            }),
+            CalendarException.findAll({ order: [['exceptionDate', 'ASC']] })
+        ]);
+
+        const reservas = reservasRaw.map(r => {
+            const j = r.toJSON();
+            const isCancelada = j.status === 'Cancelada' || j.status === 'Ausente';
+            return {
+                id: j.id,
+                code: j.reservationCode,
+                spaceCode: j.ParkingSpace ? j.ParkingSpace.spaceCode : '',
+                zone: j.ParkingSpace ? j.ParkingSpace.zone : '',
+                vehiclePlate: j.vehiclePlate || '',
+                vehicleModel: j.vehicleModel || '',
+                userName: j.User ? j.User.name : '',
+                userEmail: j.User ? j.User.email : '',
+                date: j.date,
+                startTime: j.startTime,
+                endTime: j.endTime,
+                status: isCancelada ? 'cancelled' : j.status,
+                estadoAsistencia: j.status === 'Ausente' ? 'AUSENTE' : (j.status === 'Cancelada' ? 'CANCELADA' : (j.exitConfirmedAt ? 'EXCEDIDO_COMPLETADO' : (j.entryConfirmedAt ? 'PRESENTE' : 'PENDIENTE'))),
+                isGratis: j.ParkingSpace ? Boolean(j.ParkingSpace.isGratis) : Number(j.amount || 0) === 0,
+                isCarPooling: Boolean(j.isCarPooling),
+                metodoPago: j.paymentMethod || 'GRATIS',
+                estadoPago: j.paymentStatus || '',
+                montoCobrado: Number(j.amount || 0),
+                montoTarifa: Number(j.amount || 0),
+                gateConfirmed: Boolean(j.entryConfirmedAt),
+                vehicleExited: Boolean(j.exitConfirmedAt),
+                createdAt: j.createdAt
+            };
+        });
+
+        const espacios = espaciosRaw.map(s => ({ ...s.toJSON(), code: s.spaceCode }));
+        const usuarios = usuariosRaw.map(u => {
+            const j = u.toJSON();
+            return {
+                ...j,
+                nombre: j.name,
+                rol: j.role,
+                vehiculoPlaca: j.vehiclePlate || '',
+                vehiculoModelo: j.vehicleModel || ''
+            };
+        });
+        const excepciones = excepcionesRaw.map(e => ({
+            id: `ex-${e.id}`,
+            date: e.exceptionDate,
+            reason: e.description,
+            isBlocked: e.isBlocked
+        }));
+
+        const payload = {
+            action: 'SINCRONIZAR_TODO',
+            reservas,
+            espacios,
+            usuarios,
+            configuracion: configMap,
+            excepciones
+        };
+
+        const resp = await postJsonFollowRedirects(webhookUrl, payload);
+        console.log(`[Cron Job - Backup Sheets] ✅ Respaldo nocturno enviado (${reservas.length} reservas, ${usuarios.length} usuarios, ${espacios.length} espacios). HTTP ${resp.status}`);
+        return { enviado: true, status: resp.status, totalReservas: reservas.length, totalUsuarios: usuarios.length, totalEspacios: espacios.length };
+    } catch (err) {
+        console.error('[Cron Job - Backup Sheets] Error enviando respaldo a Google Sheets:', err.message);
+        return { enviado: false, motivo: 'ERROR', error: err.message };
+    }
+};
+
 const startCronJobs = () => {
     console.log('Inicializando tareas programadas (Cron Jobs) con zona horaria America/Costa_Rica...');
 
@@ -310,8 +557,41 @@ const startCronJobs = () => {
         } catch (err) {
             console.error('[Cron Job] Error en ejecución programada:', err);
         }
-    });
+    }, { timezone: 'America/Costa_Rica' });
+
+    // Job diario de cierre operativo (19:00 hora Costa Rica) + cierre mensual el último día del mes
+    cron.schedule('0 19 * * *', async () => {
+        try {
+            const configs = await SystemConfig.findAll();
+            const configMap = {};
+            configs.forEach(c => { configMap[c.configKey] = c.configValue; });
+            if (configMap.cronReporteCierreHabilitado === 'false' || configMap.cronReporteCierreHabilitado === false) {
+                console.log('[Cron Job] Reporte automático de cierre diario deshabilitado en configuración.');
+                return;
+            }
+            const todayStr = getCostaRicaToday();
+            console.log(`[Cron Job] Generando reporte automático de cierre diario (${todayStr})...`);
+            await runClosingReport({ fechaInicio: todayStr, fechaFin: todayStr, tipoReporte: 'DIARIO' });
+
+            if (emailService.esUltimoDiaDelMesCR(todayStr)) {
+                const mesInicio = `${todayStr.slice(0, 7)}-01`;
+                console.log(`[Cron Job] Último día del mes CR detectado (${todayStr}). Enviando reporte mensual (${mesInicio} a ${todayStr})...`);
+                await runClosingReport({ fechaInicio: mesInicio, fechaFin: todayStr, tipoReporte: 'MENSUAL' });
+            }
+        } catch (err) {
+            console.error('[Cron Job] Error en reporte de cierre diario/mensual:', err);
+        }
+    }, { timezone: 'America/Costa_Rica' });
+
+    // Job nocturno de respaldo completo en Google Sheets (19:05 hora Costa Rica)
+    cron.schedule('5 19 * * *', async () => {
+        try {
+            await runGoogleSheetsBackup();
+        } catch (err) {
+            console.error('[Cron Job] Error en respaldo automático Google Sheets:', err);
+        }
+    }, { timezone: 'America/Costa_Rica' });
 };
 
-module.exports = { startCronJobs, runReservationCheck, getCostaRicaToday, getReservationTimestamp };
+module.exports = { startCronJobs, runReservationCheck, runClosingReport, runGoogleSheetsBackup, unlockExpiredUsers, getCostaRicaToday, getReservationTimestamp };
 

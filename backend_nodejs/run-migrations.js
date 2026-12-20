@@ -17,6 +17,12 @@ async function runMigrations() {
 
         const statements = [
             // Tabla users
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `identificacion` VARCHAR(50) NULL",
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `identificacionNorm` VARCHAR(50) NULL",
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `estadoActivacion` VARCHAR(30) NULL DEFAULT 'ACTIVO'",
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `tokenActivacion` VARCHAR(128) NULL",
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `tokenActivacionExpira` DATETIME NULL",
+            "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `fechaActivacion` DATETIME NULL",
             "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `codigoCarnet` VARCHAR(30) NULL",
             "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `tokenPerfil` TEXT NULL",
             "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `tokenPerfilFecha` DATETIME NULL",
@@ -51,7 +57,15 @@ async function runMigrations() {
             "ALTER TABLE `reservations` ADD COLUMN IF NOT EXISTS `expiringEmailSent` TINYINT(1) DEFAULT 0",
 
             // Tabla parking_spaces
-            "ALTER TABLE `parking_spaces` ADD COLUMN IF NOT EXISTS `tarifaHora` INT DEFAULT 500"
+            "ALTER TABLE `parking_spaces` ADD COLUMN IF NOT EXISTS `tarifaHora` INT DEFAULT 500",
+
+            // Índices Fase 2
+            "ALTER TABLE `users` ADD INDEX IF NOT EXISTS `idx_users_identificacion_norm` (`identificacionNorm`)",
+            "ALTER TABLE `users` ADD INDEX IF NOT EXISTS `idx_users_token_activacion` (`tokenActivacion`)",
+
+            // Normalizar datos Fase 2 existentes
+            "UPDATE `users` SET `estadoActivacion` = 'ACTIVO' WHERE `estadoActivacion` IS NULL OR `estadoActivacion` = ''",
+            "UPDATE `users` SET `identificacionNorm` = NULLIF(REGEXP_REPLACE(UPPER(TRIM(`identificacion`)), '[^A-Z0-9]', ''), '') WHERE `identificacion` IS NOT NULL AND TRIM(`identificacion`) <> ''"
         ];
 
         for (const sql of statements) {

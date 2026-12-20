@@ -50,6 +50,9 @@ router.post('/:id/release-early', optionalAuth, reservationController.releaseRes
 // Modificación de datos de reserva
 router.put('/:id', optionalAuth, reservationController.updateReservation);
 
+// Envío manual de reporte por rango de fechas en Excel (Solo Admins)
+router.post('/send-report', authMiddleware, reservationController.sendRangeReport);
+
 // Creación de reservas (procesa con authMiddleware resiliente)
 router.post('/', authMiddleware, reservationController.createReservation);
 

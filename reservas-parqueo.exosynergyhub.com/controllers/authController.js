@@ -3,14 +3,32 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const emailService = require('../services/emailService');
 
+const normalizeIdentificacion = (val) => String(val || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
 exports.register = async (req, res) => {
     try {
-        const { name, email, password, role, vehiclePlate, vehicleModel, phone } = req.body;
+        const { name, email, password, role, vehiclePlate, vehicleModel, phone, identificacion } = req.body;
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        const cleanIdent = identificacion ? String(identificacion).trim() : null;
+        const identNorm = cleanIdent ? (normalizeIdentificacion(cleanIdent) || null) : null;
+
+        if (!cleanEmail || !password) {
+            return res.status(400).json({ status: 'error', message: 'Correo electrónico y contraseña son requeridos' });
+        }
 
         // Verificar si usuario existe
-        let user = await User.findOne({ where: { email } });
+        let user = await User.findOne({ where: { email: cleanEmail } });
         if (user) {
             return res.status(400).json({ status: 'error', message: 'El usuario ya existe' });
+        }
+
+        if (identNorm) {
+            try {
+                const dupIdent = await User.findOne({ where: { identificacionNorm: identNorm } });
+                if (dupIdent) {
+                    return res.status(400).json({ status: 'error', message: `Ya existe un usuario registrado con la identificación ${cleanIdent}.` });
+                }
+            } catch (_) {}
         }
 
         // Encriptar contraseña
@@ -24,16 +42,33 @@ exports.register = async (req, res) => {
         }
 
         // Crear usuario
-        user = await User.create({
-            name,
-            email,
-            password: hashedPassword,
-            role,
-            vehiclePlate,
-            vehicleModel,
-            phone,
-            codigoCarnet
-        });
+        try {
+            user = await User.create({
+                name,
+                identificacion: cleanIdent,
+                identificacionNorm: identNorm,
+                email: cleanEmail,
+                password: hashedPassword,
+                role: role || 'USUARIO_ESTANDAR',
+                vehiclePlate,
+                vehicleModel,
+                phone,
+                estadoActivacion: 'ACTIVO',
+                codigoCarnet
+            });
+        } catch (colErr) {
+            console.warn('[register] Fallback sin columnas Fase 2:', colErr.message);
+            user = await User.create({
+                name,
+                email: cleanEmail,
+                password: hashedPassword,
+                role: role || 'USUARIO_ESTANDAR',
+                vehiclePlate,
+                vehicleModel,
+                phone,
+                codigoCarnet
+            });
+        }
 
         res.status(201).json({ status: 'success', message: 'Usuario registrado exitosamente', codigoCarnet });
     } catch (error) {
@@ -70,10 +105,40 @@ exports.login = async (req, res) => {
             });
         }
 
+        if (user.estadoActivacion === 'PENDIENTE_ACTIVACION') {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Su cuenta aún está pendiente de activación. Revise su correo electrónico y abra el enlace para crear su contraseña.'
+            });
+        }
+
+        if (user.estadoActivacion === 'BLOQUEADO_EXPIRACION') {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Su enlace de activación ha expirado y la cuenta se bloqueó automáticamente. Solicite una reactivación al Administrador de Parqueos.'
+            });
+        }
+
         // Verificar contraseña
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(400).json({ status: 'error', message: 'Credenciales inválidas' });
+        }
+
+        // Desbloquear automáticamente si la suspensión temporal ya venció
+        if (user.bloqueado && user.bloqueadoHasta) {
+            const bloqueoMs = new Date(user.bloqueadoHasta).getTime();
+            if (!isNaN(bloqueoMs) && bloqueoMs <= Date.now()) {
+                try {
+                    user.bloqueado = false;
+                    user.bloqueadoHasta = null;
+                    user.motivoBloqueo = null;
+                    await user.save();
+                    console.log(`[Login] ✅ Usuario ${user.email} desbloqueado automáticamente por suspensión vencida.`);
+                } catch (uErr) {
+                    console.warn('[Login Warning] No se pudo limpiar bloqueo vencido:', uErr.message);
+                }
+            }
         }
 
         // Asegurar que el usuario tenga un código de carnet permanente (con try-catch por si la columna aún no está creada)
@@ -113,6 +178,9 @@ exports.login = async (req, res) => {
                 user: { 
                     id: user.id, 
                     name: user.name, 
+                    identificacion: user.identificacion || '',
+                    identificacionNorm: user.identificacionNorm || '',
+                    estadoActivacion: user.estadoActivacion || 'ACTIVO',
                     email: user.email, 
                     role: user.role,
                     bloqueado: !!user.bloqueado,
@@ -224,5 +292,107 @@ exports.resetPassword = async (req, res) => {
     } catch (error) {
         console.error('[AuthController.resetPassword] Error:', error);
         res.status(500).json({ status: 'error', message: 'Error en el servidor al restablecer contraseña' });
+    }
+};
+
+exports.getActivationStatus = async (req, res) => {
+    try {
+        const token = String(req.query.token || req.params.token || '').trim();
+        if (!token) {
+            return res.status(400).json({ status: 'error', message: 'Token de activación requerido' });
+        }
+
+        const user = await User.findOne({ where: { tokenActivacion: token } });
+        if (!user) {
+            return res.status(404).json({ status: 'error', message: 'El enlace de activación no es válido o ya fue utilizado.' });
+        }
+
+        const now = Date.now();
+        const expMs = user.tokenActivacionExpira ? new Date(user.tokenActivacionExpira).getTime() : 0;
+        if (expMs && now > expMs) {
+            if (user.estadoActivacion !== 'BLOQUEADO_EXPIRACION') {
+                user.estadoActivacion = 'BLOQUEADO_EXPIRACION';
+                await user.save();
+            }
+            return res.status(410).json({
+                status: 'expired',
+                message: 'Este enlace de activación venció. Solicite a un administrador que reactive su cuenta.',
+                data: {
+                    name: user.name,
+                    email: user.email,
+                    estadoActivacion: 'BLOQUEADO_EXPIRACION',
+                    tokenActivacionExpira: user.tokenActivacionExpira
+                }
+            });
+        }
+
+        res.json({
+            status: 'success',
+            data: {
+                id: user.id,
+                name: user.name,
+                nombre: user.name,
+                email: user.email,
+                role: user.role,
+                rol: user.role,
+                identificacion: user.identificacion || '',
+                vehiclePlate: user.vehiclePlate || '',
+                vehicleModel: user.vehicleModel || '',
+                estadoActivacion: user.estadoActivacion || 'PENDIENTE_ACTIVACION',
+                tokenActivacionExpira: user.tokenActivacionExpira
+            }
+        });
+    } catch (error) {
+        console.error('[AuthController.getActivationStatus] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error verificando enlace de activación' });
+    }
+};
+
+exports.activateAccount = async (req, res) => {
+    try {
+        const { token, password } = req.body || {};
+        if (!token || !password) {
+            return res.status(400).json({ status: 'error', message: 'El token y la contraseña son requeridos' });
+        }
+        if (String(password).length < 6) {
+            return res.status(400).json({ status: 'error', message: 'La contraseña debe tener al menos 6 caracteres' });
+        }
+
+        const user = await User.findOne({ where: { tokenActivacion: String(token).trim() } });
+        if (!user) {
+            return res.status(404).json({ status: 'error', message: 'El enlace de activación no es válido o ya fue utilizado.' });
+        }
+
+        const now = Date.now();
+        const expMs = user.tokenActivacionExpira ? new Date(user.tokenActivacionExpira).getTime() : 0;
+        if (expMs && now > expMs) {
+            user.estadoActivacion = 'BLOQUEADO_EXPIRACION';
+            await user.save();
+            return res.status(410).json({
+                status: 'expired',
+                message: 'El enlace de activación expiró. Solicite una reactivación al Administrador de Parqueos.'
+            });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        user.password = await bcrypt.hash(String(password), salt);
+        user.estadoActivacion = 'ACTIVO';
+        user.tokenActivacion = null;
+        user.tokenActivacionExpira = null;
+        user.fechaActivacion = new Date();
+        user.eliminado = false;
+        await user.save();
+
+        emailService.sendAccountActivatedEmail(user).catch(err =>
+            console.error('[AuthController.activateAccount] Error enviando correo de confirmación:', err)
+        );
+
+        res.json({
+            status: 'success',
+            message: 'Su cuenta ha sido activada exitosamente. Ya puede iniciar sesión con su correo y contraseña.'
+        });
+    } catch (error) {
+        console.error('[AuthController.activateAccount] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error al activar la cuenta' });
     }
 };

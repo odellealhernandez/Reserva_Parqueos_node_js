@@ -372,6 +372,71 @@ window.apiClient = {
             headers: this.getAuthHeaders(false)
         });
         return await response.json();
+    },
+
+    // ---- Fase 2: Identificación, Activación, Admin CRUD, CSV y Reportes ----
+    createUserAdmin: async function (userData) {
+        return await this._fetchJson(`${API_BASE_URL}/users/admin`, {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify(userData)
+        });
+    },
+
+    reactivateUser: async function (userId) {
+        return await this._fetchJson(`${API_BASE_URL}/users/${encodeURIComponent(userId)}/reactivate`, {
+            method: 'POST',
+            headers: this.getAuthHeaders()
+        });
+    },
+
+    bulkImportUsersCSV: async function (payload) {
+        return await this._fetchJson(`${API_BASE_URL}/users/bulk-csv`, {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+    },
+
+    getActivationStatus: async function (token) {
+        const response = await fetch(`${API_BASE_URL}/auth/activation-status?token=${encodeURIComponent(token)}`, {
+            method: 'GET',
+            headers: this.getAuthHeaders(false)
+        });
+        return await response.json();
+    },
+
+    activateAccount: async function (token, password) {
+        const response = await fetch(`${API_BASE_URL}/auth/activate-account`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, password })
+        });
+        return await response.json();
+    },
+
+    getAccountStatusByEmail: async function (email) {
+        const response = await fetch(`${API_BASE_URL}/users/account-status/${encodeURIComponent(email)}`, {
+            method: 'GET',
+            headers: this.getAuthHeaders(false)
+        });
+        return await response.json();
+    },
+
+    sendRangeReportEmail: async function (payload) {
+        return await this._fetchJson(`${API_BASE_URL}/reservations/send-report`, {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+    },
+
+    factoryResetMariaDB: async function (password, confirmWord) {
+        return await this._fetchJson(`${API_BASE_URL}/config/factory-reset`, {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify({ password, confirmWord })
+        });
     }
 };
 

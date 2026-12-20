@@ -78,6 +78,12 @@ exports.getAllReservations = async (req, res) => {
                 cancelledBy: isAusente ? 'SYS_ADMIN' : (isCancelada ? 'USER' : null),
                 cancelReason: r.cancelReason,
                 qrCodeLink: r.qrCodeLink,
+                noShowEmailSent: Boolean(r.noShowEmailSent),
+                correoAusenteEnviado: Boolean(r.noShowEmailSent),
+                correo_enviado: Boolean(r.noShowEmailSent),
+                entryEmailSent: Boolean(r.entryEmailSent),
+                upcomingEmailSent: Boolean(r.upcomingEmailSent),
+                expiringEmailSent: Boolean(r.expiringEmailSent),
                 createdAt: r.createdAt
             };
         });
@@ -601,6 +607,18 @@ exports.cancelReservation = async (req, res) => {
 
         console.log(`[CancelReservation] Reserva ${reservation.reservationCode} cancelada exitosamente por ${usuarioEjecutor}.`);
 
+        // Enviar correo de cancelación de forma asíncrona sin bloquear la respuesta
+        if (reservation.status === 'Cancelada' && reservation.User && reservation.User.email) {
+            emailService.sendCancellationEmail(reservation, {
+                userName: reservation.User.name,
+                userEmail: reservation.User.email,
+                spaceCode: reservation.ParkingSpace ? reservation.ParkingSpace.spaceCode : 'N/A',
+                zone: reservation.ParkingSpace ? reservation.ParkingSpace.zone : 'Sede Central',
+                canceladoPor: usuarioEjecutor,
+                motivoCancelacion: reservation.cancelReason
+            }).catch(e => console.error('[CancelReservation] Error enviando correo de cancelación:', e));
+        }
+
         res.json({
             status: 'success',
             message: 'Reserva cancelada exitosamente y espacio liberado',
@@ -763,6 +781,52 @@ exports.releaseReservationEarly = async (req, res) => {
     } catch (error) {
         console.error('[ReleaseEarly] Error:', error);
         res.status(500).json({ status: 'error', message: 'Error al liberar el espacio anticipadamente' });
+    }
+};
+
+/**
+ * Envía por correo electrónico un reporte consolidado en Excel (.xls SpreadsheetML)
+ * por rango de fechas y filtro de estado (Exclusivo Administradores).
+ */
+exports.sendRangeReport = async (req, res) => {
+    try {
+        const userRole = String((req.user && (req.user.role || req.user.rol)) || '').toUpperCase();
+        if (userRole !== 'SUPER_ADMIN' && userRole !== 'ADMIN_PARQUEO') {
+            return res.status(403).json({
+                status: 'error',
+                message: 'Permiso denegado. Solo administradores pueden enviar reportes por correo.'
+            });
+        }
+        const { fechaInicio, fechaFin, estadoFiltro = 'TODOS', destinatarios = null, tipoReporte = 'RANGO' } = req.body || {};
+        const cronJob = require('../services/cronJob');
+        const result = await cronJob.runClosingReport({
+            fechaInicio,
+            fechaFin,
+            estadoFiltro,
+            recipients: destinatarios,
+            tipoReporte
+        });
+
+        if (!result.enviado) {
+            return res.json({
+                status: 'skipped',
+                message: result.motivo === 'SIN_RESERVAS'
+                    ? 'No se encontraron reservas en el rango seleccionado para enviar.'
+                    : (result.motivo === 'SIN_DESTINATARIOS'
+                        ? 'No hay destinatarios válidos configurados para recibir el reporte.'
+                        : `No se pudo enviar el reporte: ${result.error || result.motivo}`),
+                ...result
+            });
+        }
+
+        res.json({
+            status: 'success',
+            message: `Reporte Excel (${result.filename}) enviado exitosamente a ${result.destinatarios.join(', ')}.`,
+            ...result
+        });
+    } catch (error) {
+        console.error('[SendRangeReport] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error al enviar el reporte por correo: ' + error.message });
     }
 };
 
