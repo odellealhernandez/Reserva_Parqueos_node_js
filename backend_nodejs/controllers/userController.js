@@ -74,6 +74,7 @@ exports.getAllUsers = async (req, res) => {
                 attributes: [
                     'id', 'name', 'identificacion', 'identificacionNorm', 'email', 'role',
                     'estadoActivacion', 'tokenActivacion', 'tokenActivacionExpira', 'fechaActivacion',
+                    'loginPorTokenHabilitado',
                     'bloqueado', 'bloqueadoHasta', 'motivoBloqueo',
                     'vehiclePlate', 'vehicleModel', 'deduccionPlanillaVerificada',
                     'codigoCarnet', 'tokenPerfil', 'tokenPerfilFecha',
@@ -251,10 +252,29 @@ exports.updateProfile = async (req, res) => {
         if (!userId && !userEmail) {
             return res.status(401).json({ status: 'error', message: 'No autenticado o sesión expirada' });
         }
-        const { name, identificacion, vehiclePlate, vehicleModel, deduccionPlanillaVerificada, codigoCarnet, tokenPerfil } = req.body;
+        const { name, identificacion, vehiclePlate, vehicleModel, deduccionPlanillaVerificada, codigoCarnet, tokenPerfil, loginPorTokenHabilitado } = req.body;
         
         const updateData = {};
         if (name !== undefined) updateData.name = name;
+        // PRIVACIDAD: Solo el propio usuario autenticado puede activar/desactivar su inicio de sesión por código único
+        if (loginPorTokenHabilitado !== undefined) {
+            const reqUserId = req.user && (req.user.id || (req.user.user && req.user.user.id));
+            const reqUserEmail = req.user && String(req.user.email || (req.user.user && req.user.user.email) || '').trim().toLowerCase();
+            const isSelf = (reqUserId && userId && String(reqUserId) === String(userId)) ||
+                           (reqUserEmail && userEmail && reqUserEmail === String(userEmail).trim().toLowerCase());
+            if (!isSelf) {
+                return res.status(403).json({
+                    status: 'error',
+                    message: 'Por privacidad, solo el propio usuario puede activar o desactivar el inicio de sesión por código único.'
+                });
+            }
+            updateData.loginPorTokenHabilitado = Boolean(loginPorTokenHabilitado);
+            if (!updateData.loginPorTokenHabilitado) {
+                updateData.loginTokenHash = null;
+                updateData.loginTokenExpira = null;
+                updateData.loginTokenUsado = true;
+            }
+        }
         if (identificacion !== undefined) {
             const cleanIdent = String(identificacion || '').trim();
             if (cleanIdent) {
@@ -477,7 +497,7 @@ exports.getAccountStatusByEmail = async (req, res) => {
         try {
             user = await User.findOne({
                 where: { email },
-                attributes: ['id', 'name', 'email', 'role', 'estadoActivacion', 'tokenActivacionExpira', 'eliminado', 'bloqueado']
+                attributes: ['id', 'name', 'email', 'role', 'estadoActivacion', 'tokenActivacionExpira', 'eliminado', 'bloqueado', 'loginPorTokenHabilitado']
             });
         } catch (_) {
             user = await User.findOne({
@@ -498,7 +518,8 @@ exports.getAccountStatusByEmail = async (req, res) => {
                 estadoActivacion: user.estadoActivacion || 'ACTIVO',
                 tokenActivacionExpira: user.tokenActivacionExpira || null,
                 eliminado: !!user.eliminado,
-                bloqueado: !!user.bloqueado
+                bloqueado: !!user.bloqueado,
+                loginPorTokenHabilitado: !!user.loginPorTokenHabilitado
             }
         });
     } catch (error) {
@@ -559,6 +580,7 @@ exports.createUserAdmin = async (req, res) => {
             deduccionPlanillaVerificada: Boolean(deduccionPlanillaVerificada),
             codigoCarnet,
             estadoActivacion: 'PENDIENTE_ACTIVACION',
+            loginPorTokenHabilitado: false,
             tokenActivacion,
             tokenActivacionExpira: expiraDate,
             eliminado: false,
@@ -709,6 +731,7 @@ exports.bulkImportUsersCSV = async (req, res) => {
                         deduccionPlanillaVerificada: planilla || false,
                         codigoCarnet,
                         estadoActivacion: 'PENDIENTE_ACTIVACION',
+                        loginPorTokenHabilitado: false,
                         tokenActivacion,
                         tokenActivacionExpira: expiraDate,
                         eliminado: false,

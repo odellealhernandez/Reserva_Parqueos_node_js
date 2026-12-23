@@ -51,6 +51,13 @@ const authMiddleware = async (req, res, next) => {
         if (error.name === 'TokenExpiredError') {
             try {
                 const decoded = jwt.verify(token, process.env.JWT_SECRET, { ignoreExpiration: true });
+                // Las sesiones iniciadas por código único (OTP) duran estrictamente 12 horas y NO se auto-renuevan a 30 días
+                if (decoded && decoded.authMethod === 'otp') {
+                    return res.status(401).json({
+                        status: 'error',
+                        message: 'Su sesión por código único ha expirado (12 horas). Inicie sesión nuevamente.'
+                    });
+                }
                 const userId = decoded.id || (decoded.user && decoded.user.id);
                 const userEmail = decoded.email || (decoded.user && decoded.user.email);
                 const role = decoded.role || (decoded.user && decoded.user.role) || 'USUARIO_ESTANDAR';

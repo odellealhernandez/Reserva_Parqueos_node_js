@@ -1,9 +1,67 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { User } = require('../models');
+const { User, SystemConfig } = require('../models');
 const emailService = require('../services/emailService');
 
 const normalizeIdentificacion = (val) => String(val || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+const formatValidezSegundosTexto = (segundos) => {
+    const total = Math.max(10, Math.round(Number(segundos) || 900));
+    if (total < 60) return `${total} segundos`;
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    if (secs === 0) return mins === 1 ? '1 minuto' : `${mins} minutos`;
+    return `${mins} min ${secs} s`;
+};
+
+const parseMMSSSeconds = (mmss) => {
+    if (!mmss || typeof mmss !== 'string') return NaN;
+    const limpio = mmss.trim();
+    const m = limpio.match(/^(\d{1,3}):([0-5]\d)$/);
+    if (m) return Number(m[1]) * 60 + Number(m[2]);
+    if (/^\d{1,3}$/.test(limpio)) return Number(limpio) * 60;
+    return NaN;
+};
+
+const getLoginTokenPolicy = async () => {
+    let validezSegundos = 900;
+    let validezMMSS = '15:00';
+    let maxIntentos = 5;
+    try {
+        const rows = await SystemConfig.findAll({
+            where: {
+                configKey: ['loginTokenValidezSegundos', 'loginTokenValidezMMSS', 'loginTokenMaxIntentos']
+            }
+        });
+        const map = {};
+        rows.forEach(r => { map[r.configKey] = r.configValue; });
+
+        if (map.loginTokenValidezSegundos !== undefined && !isNaN(Number(map.loginTokenValidezSegundos))) {
+            validezSegundos = Number(map.loginTokenValidezSegundos);
+        } else if (map.loginTokenValidezMMSS) {
+            const parsed = parseMMSSSeconds(String(map.loginTokenValidezMMSS));
+            if (!isNaN(parsed)) validezSegundos = parsed;
+        }
+        validezSegundos = Math.max(10, Math.min(7200, Math.round(validezSegundos)));
+
+        const mm = String(Math.floor(validezSegundos / 60)).padStart(2, '0');
+        const ss = String(validezSegundos % 60).padStart(2, '0');
+        validezMMSS = `${mm}:${ss}`;
+
+        if (map.loginTokenMaxIntentos !== undefined && !isNaN(Number(map.loginTokenMaxIntentos))) {
+            maxIntentos = Math.max(1, Math.min(10, Math.round(Number(map.loginTokenMaxIntentos))));
+        }
+    } catch (err) {
+        console.warn('[getLoginTokenPolicy] Usando valores por defecto:', err.message);
+    }
+    return {
+        validezSegundos,
+        validezMMSS,
+        validezTexto: formatValidezSegundosTexto(validezSegundos),
+        maxIntentos
+    };
+};
 
 exports.register = async (req, res) => {
     try {
@@ -54,6 +112,7 @@ exports.register = async (req, res) => {
                 vehicleModel,
                 phone,
                 estadoActivacion: 'ACTIVO',
+                loginPorTokenHabilitado: false,
                 codigoCarnet
             });
         } catch (colErr) {
@@ -191,6 +250,7 @@ exports.login = async (req, res) => {
                     deduccionPlanillaVerificada: !!user.deduccionPlanillaVerificada,
                     eliminado: !!user.eliminado,
                     codigoCarnet: carnetActual,
+                    loginPorTokenHabilitado: !!user.loginPorTokenHabilitado,
                     tokenPerfil: user.tokenPerfil || '',
                     tokenPerfilFecha: user.tokenPerfilFecha || null
                 }
@@ -394,5 +454,198 @@ exports.activateAccount = async (req, res) => {
     } catch (error) {
         console.error('[AuthController.activateAccount] Error:', error);
         res.status(500).json({ status: 'error', message: 'Error al activar la cuenta' });
+    }
+};
+
+/**
+ * Solicita un código único (OTP) de 6 dígitos para inicio de sesión.
+ * Válido por 15 minutos, de un solo uso y sin enlaces en el correo.
+ * Solo funciona si el propio usuario activó esta opción en su perfil.
+ */
+exports.requestLoginCode = async (req, res) => {
+    try {
+        const cleanEmail = String((req.body && req.body.email) || '').trim().toLowerCase();
+        if (!cleanEmail || !cleanEmail.includes('@')) {
+            return res.status(400).json({ status: 'error', message: 'Debe ingresar un correo electrónico válido.' });
+        }
+
+        const user = await User.findOne({ where: { email: cleanEmail } });
+        if (!user) {
+            return res.status(404).json({ status: 'error', message: 'No se encontró una cuenta asociada a este correo.' });
+        }
+        if (user.eliminado) {
+            return res.status(403).json({ status: 'error', message: 'Su cuenta ha sido dada de baja del sistema.' });
+        }
+        if (user.estadoActivacion === 'PENDIENTE_ACTIVACION' || user.estadoActivacion === 'BLOQUEADO_EXPIRACION') {
+            return res.status(403).json({ status: 'error', message: 'Su cuenta aún no está activa. Contacte al administrador.' });
+        }
+        if (!user.loginPorTokenHabilitado) {
+            return res.status(403).json({ status: 'error', message: 'El inicio de sesión por código único no está activado en su perfil.' });
+        }
+
+        const policy = await getLoginTokenPolicy();
+        const code = String(crypto.randomInt(100000, 1000000));
+        const salt = await bcrypt.genSalt(10);
+        user.loginTokenHash = await bcrypt.hash(code, salt);
+        user.loginTokenExpira = new Date(Date.now() + policy.validezSegundos * 1000);
+        user.loginTokenUsado = false;
+        user.loginTokenIntentos = 0;
+        await user.save();
+
+        const sent = await emailService.sendLoginCodeEmail(user.email, user.name, code, policy.validezTexto);
+        if (!sent) {
+            return res.status(500).json({ status: 'error', message: 'No se pudo enviar el correo con el código. Intente nuevamente.' });
+        }
+
+        res.json({
+            status: 'success',
+            validezSegundos: policy.validezSegundos,
+            validezMMSS: policy.validezMMSS,
+            maxIntentos: policy.maxIntentos,
+            message: `Hemos enviado un código único de 6 dígitos a su correo. Es válido por ${policy.validezTexto} y para un solo uso.`
+        });
+    } catch (error) {
+        console.error('[AuthController.requestLoginCode] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error al generar el código de acceso.' });
+    }
+};
+
+/**
+ * Verifica el código único (OTP) de inicio de sesión, lo invalida inmediatamente
+ * para impedir reutilización y emite el JWT de sesión.
+ */
+exports.verifyLoginCode = async (req, res) => {
+    try {
+        const cleanEmail = String((req.body && req.body.email) || '').trim().toLowerCase();
+        const cleanCode = String((req.body && req.body.code) || '').trim().replace(/\s+/g, '');
+
+        if (!cleanEmail || !cleanCode) {
+            return res.status(400).json({ status: 'error', message: 'Correo y código de acceso son requeridos.' });
+        }
+
+        const user = await User.findOne({ where: { email: cleanEmail } });
+        if (!user) {
+            return res.status(400).json({ status: 'error', message: 'Código o correo inválido.' });
+        }
+        if (user.eliminado) {
+            return res.status(403).json({ status: 'error', message: 'Su cuenta ha sido dada de baja del sistema.' });
+        }
+        if (user.estadoActivacion === 'PENDIENTE_ACTIVACION' || user.estadoActivacion === 'BLOQUEADO_EXPIRACION') {
+            return res.status(403).json({ status: 'error', message: 'Su cuenta aún no está activa.' });
+        }
+        if (!user.loginPorTokenHabilitado) {
+            return res.status(403).json({ status: 'error', message: 'El inicio de sesión por código único no está activado en su perfil.' });
+        }
+
+        const policy = await getLoginTokenPolicy();
+
+        if (!user.loginTokenHash || user.loginTokenUsado) {
+            return res.status(400).json({ status: 'error', message: 'No hay un código activo o ya fue utilizado. Solicite uno nuevo.' });
+        }
+
+        if (Number(user.loginTokenIntentos || 0) >= policy.maxIntentos) {
+            user.loginTokenHash = null;
+            user.loginTokenExpira = null;
+            user.loginTokenUsado = true;
+            await user.save();
+            return res.status(429).json({ status: 'error', message: `Este código fue bloqueado tras ${policy.maxIntentos} intento(s) fallido(s). Solicite uno nuevo.` });
+        }
+
+        const expMs = user.loginTokenExpira ? new Date(user.loginTokenExpira).getTime() : 0;
+        if (!expMs || Date.now() > expMs) {
+            user.loginTokenHash = null;
+            user.loginTokenExpira = null;
+            user.loginTokenUsado = true;
+            await user.save();
+            return res.status(400).json({ status: 'error', message: `El código ha expirado (${policy.validezTexto}). Solicite uno nuevo.` });
+        }
+
+        const codeMatch = await bcrypt.compare(cleanCode, user.loginTokenHash);
+        if (!codeMatch) {
+            const nuevosIntentos = Number(user.loginTokenIntentos || 0) + 1;
+            user.loginTokenIntentos = nuevosIntentos;
+            if (nuevosIntentos >= policy.maxIntentos) {
+                user.loginTokenHash = null;
+                user.loginTokenExpira = null;
+                user.loginTokenUsado = true;
+                await user.save();
+                return res.status(429).json({
+                    status: 'error',
+                    message: `Código invalidado por seguridad tras alcanzar el máximo de ${policy.maxIntentos} intento(s) fallido(s). Solicite un código nuevo.`
+                });
+            }
+            await user.save();
+            const restantes = policy.maxIntentos - nuevosIntentos;
+            return res.status(400).json({
+                status: 'error',
+                message: `El código ingresado es incorrecto. Le queda(n) ${restantes} intento(s) antes de que se bloquee.`
+            });
+        }
+
+        // Invalidar inmediatamente el código (estrictamente un solo uso) y reiniciar intentos
+        user.loginTokenHash = null;
+        user.loginTokenExpira = null;
+        user.loginTokenUsado = true;
+        user.loginTokenIntentos = 0;
+
+        // Auto-desbloqueo si la suspensión temporal ya venció
+        if (user.bloqueado && user.bloqueadoHasta) {
+            const bloqueoMs = new Date(user.bloqueadoHasta).getTime();
+            if (!isNaN(bloqueoMs) && bloqueoMs <= Date.now()) {
+                user.bloqueado = false;
+                user.bloqueadoHasta = null;
+                user.motivoBloqueo = null;
+            }
+        }
+        await user.save();
+
+        const jwtSecret = process.env.JWT_SECRET || 'super_secreto_para_jwt_reserva_parqueos_123';
+        const carnetActual = user.codigoCarnet || `DVU${Math.floor(100000000 + Math.random() * 900000000)}`;
+
+        const payload = {
+            id: user.id,
+            role: user.role,
+            name: user.name,
+            email: user.email,
+            authMethod: 'otp',
+            user: {
+                id: user.id,
+                role: user.role,
+                name: user.name,
+                email: user.email,
+                codigoCarnet: carnetActual
+            }
+        };
+
+        jwt.sign(payload, jwtSecret, { expiresIn: '12h' }, (err, token) => {
+            if (err) throw err;
+            res.json({
+                status: 'success',
+                token,
+                user: {
+                    id: user.id,
+                    name: user.name,
+                    identificacion: user.identificacion || '',
+                    identificacionNorm: user.identificacionNorm || '',
+                    estadoActivacion: user.estadoActivacion || 'ACTIVO',
+                    email: user.email,
+                    role: user.role,
+                    bloqueado: !!user.bloqueado,
+                    bloqueadoHasta: user.bloqueadoHasta || null,
+                    motivoBloqueo: user.motivoBloqueo || null,
+                    vehiclePlate: user.vehiclePlate || '',
+                    vehicleModel: user.vehicleModel || '',
+                    deduccionPlanillaVerificada: !!user.deduccionPlanillaVerificada,
+                    eliminado: !!user.eliminado,
+                    codigoCarnet: carnetActual,
+                    loginPorTokenHabilitado: !!user.loginPorTokenHabilitado,
+                    tokenPerfil: user.tokenPerfil || '',
+                    tokenPerfilFecha: user.tokenPerfilFecha || null
+                }
+            });
+        });
+    } catch (error) {
+        console.error('[AuthController.verifyLoginCode] Error:', error);
+        res.status(500).json({ status: 'error', message: 'Error verificando el código de acceso.' });
     }
 };

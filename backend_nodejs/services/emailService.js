@@ -1874,6 +1874,116 @@ async function sendClosingReportEmail(recipients, reservations, opts = {}) {
   }
 }
 
+/**
+ * =========================================================================
+ * PLANTILLA: CÓDIGO ÚNICO DE INICIO DE SESIÓN (OTP 15 MIN, SIN ENLACES)
+ * =========================================================================
+ */
+async function sendLoginCodeEmail(userEmail, userName = 'Colaborador', code, validezTexto = '15 minutos') {
+  try {
+    if (!userEmail || !userEmail.includes('@') || !code) {
+      return false;
+    }
+
+    const { transporter, from } = await getTransporter();
+    const safeName = escapeHtmlEmail(userName || 'Colaborador');
+    const safeCode = escapeHtmlEmail(String(code).trim());
+    const safeValidez = escapeHtmlEmail(String(validezTexto || '15 minutos').trim());
+    const asunto = `🔑 Código de acceso único (${safeCode}) - Parqueos DV`;
+
+    // IMPORTANTE: Este correo NO incluye ningún enlace, botón ni URL por seguridad.
+    const cuerpoHTML = `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  </head>
+  <body style="margin:0;padding:0;background-color:#F3F4F6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F3F4F6;padding:25px 10px;">
+      <tr>
+        <td align="center">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.08);border:1px solid #E5E7EB;">
+            <tr>
+              <td style="background-color:#0F172A;padding:24px 20px;text-align:center;">
+                <div style="color:#FFFFFF;font-size:20px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;">
+                  BANCO DV
+                </div>
+                <div style="color:#CBD5E1;font-size:11px;font-weight:600;letter-spacing:0.8px;margin-top:4px;text-transform:uppercase;">
+                  Control de Parqueos • Código de Inicio de Sesión
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 24px 16px 24px;text-align:center;">
+                <h2 style="margin:0;font-size:19px;font-weight:800;color:#111827;">
+                  Estimado(a) ${safeName},
+                </h2>
+                <p style="margin:10px 0 0 0;font-size:13px;color:#4B5563;line-height:1.55;">
+                  Usted solicitó iniciar sesión mediante un código único de acceso. Digite el siguiente código directamente en la pantalla de ingreso:
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:4px 24px 18px 24px;text-align:center;">
+                <div style="display:inline-block;padding:18px 34px;background-color:#F8FAFC;border:2px dashed #ED1C27;border-radius:16px;">
+                  <div style="font-size:10px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">
+                    Código Único de Acceso
+                  </div>
+                  <div style="font-size:34px;font-weight:900;color:#0F172A;font-family:monospace;letter-spacing:8px;">
+                    ${safeCode}
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 24px 22px 24px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#FFFBEB;border:1px solid #FCD34D;border-left:5px solid #F59E0B;border-radius:12px;">
+                  <tr>
+                    <td style="padding:12px 14px;font-size:12px;color:#78350F;line-height:1.5;">
+                      • Válido únicamente por <strong>${safeValidez}</strong>.<br>
+                      • Solo puede utilizarse <strong>una sola vez</strong>.<br>
+                      • Este mensaje no contiene enlaces. Si usted no solicitó este código, puede ignorarlo con tranquilidad; nadie podrá ingresar sin él.
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#F9FAFB;border-top:1px solid #E5E7EB;padding:16px 20px;text-align:center;color:#9CA3AF;font-size:10px;line-height:1.5;">
+                <strong style="color:#6B7280;">Banco DV Costa Rica</strong> • Sistema Automatizado de Parqueos
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+    const cuerpoTextoPlano =
+      `Código de Inicio de Sesión - Banco DV Parqueos\n\n` +
+      `Estimado(a) ${userName || 'Colaborador'},\n` +
+      `Su código único de acceso es: ${String(code).trim()}\n\n` +
+      `Este código es válido por ${String(validezTexto || '15 minutos').trim()} y solo puede utilizarse una sola vez.\n` +
+      `Este correo no contiene enlaces. Si usted no solicitó este código, puede ignorar este mensaje.`;
+
+    const info = await transporter.sendMail({
+      from: `"Banco DV Parqueos" <${from}>`,
+      to: userEmail,
+      subject: asunto,
+      text: cuerpoTextoPlano,
+      html: cuerpoHTML
+    });
+
+    console.log(`[EmailService] Código único de acceso enviado a ${userEmail}. MsgID: ${info.messageId}`);
+    return true;
+  } catch (error) {
+    console.error(`[EmailService] Error enviando código único a ${userEmail}:`, error);
+    return false;
+  }
+}
+
 module.exports = {
   getTransporter,
   sendReservationEmail,
@@ -1885,6 +1995,7 @@ module.exports = {
   sendAccountActivationEmail,
   sendAccountActivatedEmail,
   sendClosingReportEmail,
+  sendLoginCodeEmail,
   buildExcelSpreadsheetXML,
   esUltimoDiaDelMesCR,
   obtenerClaveEstadoNormalizado,

@@ -86,6 +86,7 @@
       codigoCarnet: u.codigoCarnet || '',
       tokenPerfil: u.tokenPerfil || '',
       estadoActivacion: u.estadoActivacion || 'ACTIVO',
+      loginPorTokenHabilitado: !!u.loginPorTokenHabilitado,
       tokenActivacionExpira: u.tokenActivacionExpira || null,
       tokenExpiraEnMs: u.tokenActivacionExpira ? new Date(u.tokenActivacionExpira).getTime() : null,
       eliminado: !!u.eliminado,
@@ -124,17 +125,18 @@
     };
   }
 
-  function makeDocSnapshot(id, data) {
+  function makeDocSnapshot(id, data, coll = null) {
     const exists = data !== null && data !== undefined;
     return {
       id: String(id),
       exists,
+      ref: coll ? makeDocRef(coll, id) : undefined,
       data: () => (exists ? { ...data } : undefined)
     };
   }
 
-  function makeQuerySnapshot(arr) {
-    const docs = arr.map(item => makeDocSnapshot(item.id, item));
+  function makeQuerySnapshot(arr, coll = null) {
+    const docs = arr.map(item => makeDocSnapshot(item.id, item, coll));
     return {
       empty: docs.length === 0,
       size: docs.length,
@@ -156,15 +158,31 @@
     });
   }
 
+  const lastEmittedSnapshots = new Map();
+
+  function emitIfChanged(key, dataObj, snapshotFactory) {
+    let serialized = '';
+    try { serialized = JSON.stringify(dataObj); } catch (_) { serialized = String(Math.random()); }
+    if (lastEmittedSnapshots.get(key) === serialized) return;
+    lastEmittedSnapshots.set(key, serialized);
+    emit(key, snapshotFactory());
+  }
+
   function emitAll() {
-    emit('usuarios', makeQuerySnapshot(cache.usuarios));
-    emit('espacios', makeQuerySnapshot(cache.espacios));
-    emit('reservas', makeQuerySnapshot(cache.reservas));
-    emit('excepciones', makeQuerySnapshot(cache.excepciones));
-    emit('bloqueos_temporales', makeQuerySnapshot(cache.bloqueos_temporales));
-    emit('configuracion/diasSemana', makeDocSnapshot('diasSemana', cache.configuracion.diasSemana));
-    emit('configuracion/parametros', makeDocSnapshot('parametros', cache.configuracion.parametros));
-    emit('configuracion/integraciones', makeDocSnapshot('integraciones', cache.configuracion.integraciones));
+    emit('usuarios', makeQuerySnapshot(cache.usuarios, 'usuarios'));
+    emit('espacios', makeQuerySnapshot(cache.espacios, 'espacios'));
+    emit('reservas', makeQuerySnapshot(cache.reservas, 'reservas'));
+    emit('excepciones', makeQuerySnapshot(cache.excepciones, 'excepciones'));
+    emit('bloqueos_temporales', makeQuerySnapshot(cache.bloqueos_temporales, 'bloqueos_temporales'));
+    emitIfChanged('configuracion/diasSemana', cache.configuracion.diasSemana, () =>
+      makeDocSnapshot('diasSemana', cache.configuracion.diasSemana, 'configuracion')
+    );
+    emitIfChanged('configuracion/parametros', cache.configuracion.parametros, () =>
+      makeDocSnapshot('parametros', cache.configuracion.parametros, 'configuracion')
+    );
+    emitIfChanged('configuracion/integraciones', cache.configuracion.integraciones, () =>
+      makeDocSnapshot('integraciones', cache.configuracion.integraciones, 'configuracion')
+    );
   }
 
   async function refreshAll(silent = true) {
@@ -294,11 +312,16 @@
       if (data.bloqueado !== undefined) {
         await api.toggleBlockUser(id, data.bloqueado, data.motivoBloqueo || null).catch(() => {});
       }
-      if (Object.keys(payload).length > 0) {
-        const myId = window.usuarioActual && String(window.usuarioActual.id || window.usuarioActual.uid || '');
+      if (Object.keys(payload).length > 0 || data.loginPorTokenHabilitado !== undefined) {
+        const myId = (fakeAuth && fakeAuth.currentUser && String(fakeAuth.currentUser.uid || fakeAuth.currentUser.id || ''))
+          || (window.usuarioActual && String(window.usuarioActual.id || window.usuarioActual.uid || ''));
         if (myId && String(id) === myId && !data.rol && !data.role) {
+          if (data.loginPorTokenHabilitado !== undefined) {
+            payload.loginPorTokenHabilitado = Boolean(data.loginPorTokenHabilitado);
+          }
           res = await api.updateProfile(payload);
         } else {
+          // Nunca enviar loginPorTokenHabilitado a updateUserAdmin (privacidad estricta del usuario)
           res = await api.updateUserAdmin(id, payload);
         }
       }
@@ -344,11 +367,11 @@
       get: async () => {
         if (!initialLoadDone) await refreshAll(true);
         if (coll === 'configuracion') {
-          return makeDocSnapshot(docId, cache.configuracion[docId] || null);
+          return makeDocSnapshot(docId, cache.configuracion[docId] || null, coll);
         }
         const arr = cache[coll] || [];
         const found = arr.find(x => String(x.id) === docId || (coll === 'reservas' && String(x.code) === docId));
-        return makeDocSnapshot(docId, found || null);
+        return makeDocSnapshot(docId, found || null, coll);
       },
       set: async (data, opts) => writeDoc(coll, docId, data, !!(opts && opts.merge)),
       update: async (data) => writeDoc(coll, docId, data, true),
@@ -361,7 +384,7 @@
           const val = coll === 'configuracion'
             ? cache.configuracion[docId]
             : (cache[coll] || []).find(x => String(x.id) === docId);
-          setTimeout(() => cb(makeDocSnapshot(docId, val || null)), 0);
+          setTimeout(() => cb(makeDocSnapshot(docId, val || null, coll)), 0);
         } else {
           refreshAll(true);
         }
@@ -394,13 +417,13 @@
         if (!initialLoadDone) await refreshAll(true);
         let list = applyFilters(cache[coll] || [], filters);
         if (maxLimit && list.length > maxLimit) list = list.slice(0, maxLimit);
-        return makeQuerySnapshot(list);
+        return makeQuerySnapshot(list, coll);
       },
       onSnapshot: (cb) => {
         const set = getListenerSet(coll);
         set.add(cb);
         if (initialLoadDone) {
-          setTimeout(() => cb(makeQuerySnapshot(applyFilters(cache[coll] || [], filters))), 0);
+          setTimeout(() => cb(makeQuerySnapshot(applyFilters(cache[coll] || [], filters), coll)), 0);
         } else {
           refreshAll(true);
         }
@@ -519,6 +542,13 @@
   window.isFirebaseConfigured = () => true;
   window.nodeRefreshAll = () => refreshAll(false);
   window.nodeBridgeCache = cache;
+  window.nodeSetAuthenticatedUser = async (userObj) => {
+    if (!userObj) return;
+    const userShape = buildFirebaseUserShape(userObj);
+    fakeAuth.currentUser = userShape;
+    notifyAuthListeners(userShape);
+    await refreshAll(true);
+  };
   window.firebase = {
     apps: [{ name: 'node-mariadb' }],
     initializeApp: () => ({ name: 'node-mariadb' }),

@@ -2121,6 +2121,66 @@
           </div>
         </div>
 
+        <!-- CARD: Inicio de Sesión con Token (OTP por Correo) -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 shadow-xs space-y-4">
+          <div class="border-b border-gray-100 pb-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🔑</span>
+              <div>
+                <h4 class="text-xs sm:text-sm font-black text-gray-900">Inicio de Sesión con Token (OTP)</h4>
+                <p class="text-[11px] text-gray-500">Vigencia y límite de intentos del código único enviado por correo</p>
+              </div>
+            </div>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Seguridad</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Tiempo de validez (mm:ss) -->
+            <div class="space-y-1.5 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label for="adminInputLoginTokenValidezMMSS"
+                  class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                  <span>⏱️</span>
+                  <span>Tiempo de validez del token (mm:ss):</span>
+                </label>
+                <input type="text" id="adminInputLoginTokenValidezMMSS" value="15:00" maxlength="6"
+                  placeholder="15:00" inputmode="numeric"
+                  oninput="actualizarLabelValidezToken()"
+                  onblur="normalizarInputValidezToken()"
+                  class="w-24 font-mono font-bold text-xs bg-white border border-gray-300 rounded-lg py-1.5 px-3 outline-none focus:ring-2 focus:ring-indigo-500 text-center shadow-2xs" />
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1 gap-2">
+                <span>Rango permitido: 00:10 a 120:00 (predeterminado 15:00).</span>
+                <span id="labelValidezTokenEquivalente"
+                  class="font-bold text-indigo-800 bg-indigo-100/70 px-2 py-0.5 rounded-md border border-indigo-200 whitespace-nowrap">15:00 min</span>
+              </div>
+            </div>
+
+            <!-- Máximo de intentos -->
+            <div class="space-y-1.5 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label for="adminInputLoginTokenMaxIntentos"
+                  class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                  <span>🛡️</span>
+                  <span>Cantidad máxima de intentos:</span>
+                </label>
+                <input type="number" id="adminInputLoginTokenMaxIntentos" value="5" min="1" max="10" step="1"
+                  oninput="validarInputMaxIntentosToken(this)"
+                  onblur="normalizarInputMaxIntentosToken(this)"
+                  class="w-24 font-mono font-bold text-xs bg-white border border-gray-300 rounded-lg py-1.5 px-3 outline-none focus:ring-2 focus:ring-indigo-500 text-center shadow-2xs" />
+              </div>
+              <div class="text-[11px] text-gray-500 pt-1">
+                Rango permitido: <strong>1 a 10 intentos</strong> (predeterminado: 5). Al alcanzar el límite, el código se invalida automáticamente.
+              </div>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-indigo-800 bg-indigo-50/70 border border-indigo-100 rounded-xl px-3 py-2 font-medium">
+            🔒 Por privacidad, esta sección solo ajusta la vigencia y los intentos. La activación del inicio de sesión con código único sigue siendo exclusiva de cada usuario desde su perfil.
+          </p>
+        </div>
+
         <!-- Botón Guardar Inferior -->
         <div class="flex justify-end pt-2">
           <button type="button" onclick="guardarOtrosParametros()"
@@ -4056,6 +4116,25 @@
             </div>
           </div>
 
+          <!-- SEGURIDAD PRIVADA: Inicio de sesión por código único (OTP) -->
+          <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 text-left space-y-2">
+            <div class="flex items-start gap-2.5">
+              <input type="checkbox" id="inputPerfilLoginPorToken"
+                class="mt-0.5 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <label for="inputPerfilLoginPorToken" class="block text-xs font-bold text-gray-900 cursor-pointer leading-snug">
+                  🔑 Habilitar inicio de sesión con código único por correo
+                </label>
+                <p class="text-[10px] text-gray-600 leading-snug mt-0.5">
+                  Si activa esta opción, podrá ingresar usando un código de 6 dígitos enviado a su correo (válido por <strong id="lblPerfilOtpValidez">15:00 min</strong>, <strong>un solo uso</strong> y <strong>sin enlaces</strong>). Desactivada por defecto en nuevos registros.
+                </p>
+                <p class="text-[10px] text-indigo-800 font-semibold leading-snug mt-1">
+                  🔒 Opción exclusiva de su cuenta: los administradores no pueden activarla ni desactivarla.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- ACORDEÓN 2: Deducción de Planilla -->
           <div class="rounded-2xl border border-slate-200 bg-slate-50/80 overflow-hidden transition-all text-left">
             <button type="button" onclick="toggleAcordeonPerfil('planilla')"
@@ -4181,10 +4260,12 @@
         <div class="space-y-1">
           <label class="block text-[11px] font-bold text-gray-700">Correo Electrónico</label>
           <input type="email" id="authEmail" required placeholder="usuario@dominio.com"
+            oninput="programarVerificacionLoginPorToken()"
+            onblur="verificarOpcionLoginPorToken()"
             class="w-full text-xs px-3 py-2 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-red-500 bg-gray-50 focus:bg-white" />
         </div>
 
-        <div class="space-y-1">
+        <div id="bloquePasswordAuth" class="space-y-1">
           <div class="flex items-center justify-between">
             <label class="block text-[11px] font-bold text-gray-700">Contraseña</label>
             <button type="button" id="linkRecuperarPass" onclick="solicitarRecuperacionPassword()"
@@ -4200,6 +4281,40 @@
           class="w-full py-2.5 bg-brand-red hover:bg-brand-redhover text-white rounded-xl text-xs font-black shadow-md transition active:scale-95 cursor-pointer mt-2">
           Iniciar Sesión
         </button>
+
+        <!-- Opción visible únicamente si el usuario activó el login por token en su perfil -->
+        <div id="bloqueOpcionLoginToken" class="hidden pt-1">
+          <button type="button" onclick="alternarModoLoginToken(true)"
+            class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>🔑</span>
+            <span>Iniciar sesión con código único por correo</span>
+          </button>
+        </div>
+
+        <!-- Panel de ingreso con código único (OTP 15 min, sin enlaces) -->
+        <div id="seccionLoginToken" class="hidden space-y-2.5 pt-2 border-t border-gray-100">
+          <p class="text-[11px] text-gray-600 leading-snug text-center">
+            Le enviaremos un código único de 6 dígitos (válido por <strong id="lblLoginOtpValidez">15:00 min</strong>, un solo uso y sin enlaces).
+          </p>
+          <button type="button" id="btnEnviarCodigoLogin" onclick="solicitarCodigoLoginCorreo()"
+            class="w-full py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition cursor-pointer">
+            ✉️ Enviar código al correo
+          </button>
+          <div class="space-y-1">
+            <label class="block text-[11px] font-bold text-gray-700">Código único de 6 dígitos</label>
+            <input type="text" id="authLoginTokenCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
+              placeholder="000000"
+              class="w-full text-center font-mono text-base font-black tracking-[0.4em] px-3 py-2 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50 focus:bg-white" />
+          </div>
+          <button type="button" id="btnVerificarCodigoLogin" onclick="verificarCodigoLoginCorreo()"
+            class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-md transition active:scale-95 cursor-pointer">
+            Ingresar con código
+          </button>
+          <button type="button" onclick="alternarModoLoginToken(false)"
+            class="w-full py-1.5 text-[11px] text-gray-500 hover:text-gray-800 font-semibold cursor-pointer">
+            ← Volver a contraseña
+          </button>
+        </div>
 
         <p class="text-[11px] text-center text-gray-500 pt-1">
           ¿No tiene cuenta? Solicite su acceso al administrador del parqueo.
@@ -4831,6 +4946,9 @@
       tiempoRetencionMinutos: 5,
       tiempoAnticipacionEsperaMinutos: 15,
       tiempoGraciaIngresoMinutos: 30,
+      loginTokenValidezMMSS: '15:00',
+      loginTokenValidezSegundos: 900,
+      loginTokenMaxIntentos: 5,
       diasAnticipacionReserva: 1,
       modalidadTarifaDefault: 'HORA', // HORA | TURNO | DIA
       tarifaPorHoraDefault: 500,
@@ -5054,6 +5172,89 @@
         const chk = document.getElementById(`chkRolEsc_${rol}`);
         if (chk) chk.checked = rolesEsc.includes(rol);
       });
+
+      // 9. Parámetros de inicio de sesión con token (OTP)
+      const segToken = Math.max(10, Math.min(7200, Number(parametrosSistema.loginTokenValidezSegundos) || 900));
+      const mmssToken = formatearSegundosAMMSS(segToken);
+      const maxIntToken = Math.max(1, Math.min(10, Number(parametrosSistema.loginTokenMaxIntentos) || 5));
+      parametrosSistema.loginTokenValidezSegundos = segToken;
+      parametrosSistema.loginTokenValidezMMSS = mmssToken;
+      parametrosSistema.loginTokenMaxIntentos = maxIntToken;
+
+      const inpTokVal = document.getElementById('adminInputLoginTokenValidezMMSS');
+      if (inpTokVal && document.activeElement !== inpTokVal) inpTokVal.value = mmssToken;
+      const inpTokInt = document.getElementById('adminInputLoginTokenMaxIntentos');
+      if (inpTokInt && document.activeElement !== inpTokInt) inpTokInt.value = maxIntToken;
+      if (inpTokVal && document.activeElement !== inpTokVal) actualizarLabelValidezToken();
+      actualizarTextosPoliticaTokenEnUI();
+    }
+
+    function parsearMMSSASegundos(mmss) {
+      if (!mmss || typeof mmss !== 'string') return NaN;
+      const limpio = mmss.trim();
+      const match = limpio.match(/^(\d{1,3}):([0-5]\d)$/);
+      if (match) return Number(match[1]) * 60 + Number(match[2]);
+      if (/^\d{1,3}$/.test(limpio)) return Number(limpio) * 60;
+      return NaN;
+    }
+
+    function formatearSegundosAMMSS(totalSeg) {
+      const seg = Math.max(10, Math.min(7200, Math.round(Number(totalSeg) || 900)));
+      const mm = String(Math.floor(seg / 60)).padStart(2, '0');
+      const ss = String(seg % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function actualizarLabelValidezToken() {
+      const inp = document.getElementById('adminInputLoginTokenValidezMMSS');
+      const lbl = document.getElementById('labelValidezTokenEquivalente');
+      if (!inp || !lbl) return;
+      const seg = parsearMMSSASegundos(inp.value);
+      if (isNaN(seg) || seg < 10 || seg > 7200) {
+        lbl.textContent = '00:10 a 120:00';
+        lbl.className = 'font-bold text-rose-800 bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200 whitespace-nowrap';
+      } else {
+        lbl.textContent = seg < 60 ? `${seg} seg` : `${formatearSegundosAMMSS(seg)} min`;
+        lbl.className = 'font-bold text-indigo-800 bg-indigo-100/70 px-2 py-0.5 rounded-md border border-indigo-200 whitespace-nowrap';
+      }
+    }
+
+    function normalizarInputValidezToken() {
+      const inp = document.getElementById('adminInputLoginTokenValidezMMSS');
+      if (!inp) return;
+      let seg = parsearMMSSASegundos(inp.value);
+      if (isNaN(seg)) seg = Number(parametrosSistema.loginTokenValidezSegundos) || 900;
+      seg = Math.max(10, Math.min(7200, seg));
+      inp.value = formatearSegundosAMMSS(seg);
+      actualizarLabelValidezToken();
+    }
+
+    function validarInputMaxIntentosToken(inp) {
+      if (!inp) return;
+      const soloDigitos = String(inp.value || '').replace(/\D+/g, '');
+      if (soloDigitos === '') {
+        inp.value = '';
+        return;
+      }
+      const num = parseInt(soloDigitos, 10);
+      if (num > 10) inp.value = '10';
+      else if (num < 1) inp.value = '1';
+      else inp.value = String(num);
+    }
+
+    function normalizarInputMaxIntentosToken(inp) {
+      if (!inp) return;
+      const num = parseInt(String(inp.value || '').replace(/\D+/g, ''), 10);
+      if (isNaN(num)) inp.value = String(Math.max(1, Math.min(10, Number(parametrosSistema.loginTokenMaxIntentos) || 5)));
+      else inp.value = String(Math.max(1, Math.min(10, num)));
+    }
+
+    function actualizarTextosPoliticaTokenEnUI() {
+      const mmss = formatearSegundosAMMSS(parametrosSistema.loginTokenValidezSegundos || 900);
+      const lblPerfil = document.getElementById('lblPerfilOtpValidez');
+      if (lblPerfil) lblPerfil.textContent = `${mmss} min`;
+      const lblLogin = document.getElementById('lblLoginOtpValidez');
+      if (lblLogin) lblLogin.textContent = `${mmss} min`;
     }
 
     // Inicialización de fecha respetando regla de después de las 18:00 hrs
@@ -6603,6 +6804,8 @@
       if (inputIdentificacion) inputIdentificacion.value = identificacion || 'Sin asignar';
       if (inputNombre) inputNombre.value = nombre;
       if (inputEmail) inputEmail.value = email;
+      const chkLoginToken = document.getElementById('inputPerfilLoginPorToken');
+      if (chkLoginToken) chkLoginToken.checked = !!usuarioActual.loginPorTokenHabilitado;
       if (badgeRol) badgeRol.textContent = textoRol;
 
       if (badgeIcono) {
@@ -6802,10 +7005,15 @@
           });
         }
 
-        // Actualizar únicamente datos del vehículo en colección usuarios de Firestore
+        // Actualizar datos vehiculares y preferencia privada de inicio de sesión por código único
+        const chkLoginTokenSave = document.getElementById('inputPerfilLoginPorToken');
+        const loginPorTokenPref = chkLoginTokenSave ? !!chkLoginTokenSave.checked : !!usuarioActual.loginPorTokenHabilitado;
+        usuarioActual.loginPorTokenHabilitado = loginPorTokenPref;
+
         const payloadPerfil = {
           vehiculoPlaca: nuevaPlaca,
           vehiculoModelo: nuevoModelo,
+          loginPorTokenHabilitado: loginPorTokenPref,
           ultimoCambioPerfil: firebase.firestore.FieldValue.serverTimestamp()
         };
 
@@ -7826,11 +8034,115 @@
     function abrirModalAuth() {
       const modal = document.getElementById('modalAuth');
       if (modal) modal.classList.remove('hidden');
+      alternarModoLoginToken(false);
+      verificarOpcionLoginPorToken();
     }
 
     function cerrarModalAuth() {
       const modal = document.getElementById('modalAuth');
       if (modal) modal.classList.add('hidden');
+      alternarModoLoginToken(false);
+    }
+
+    let _timerCheckLoginToken = null;
+    function programarVerificacionLoginPorToken() {
+      clearTimeout(_timerCheckLoginToken);
+      _timerCheckLoginToken = setTimeout(verificarOpcionLoginPorToken, 350);
+    }
+
+    async function verificarOpcionLoginPorToken() {
+      const emailEl = document.getElementById('authEmail');
+      const bloque = document.getElementById('bloqueOpcionLoginToken');
+      if (!emailEl || !bloque) return;
+      const email = emailEl.value.trim().toLowerCase();
+      if (!email || !email.includes('@') || !email.includes('.')) {
+        bloque.classList.add('hidden');
+        return;
+      }
+      try {
+        const res = await window.apiClient.getAccountStatusByEmail(email);
+        const habilitado = !!(res && res.status === 'success' && res.data && res.data.loginPorTokenHabilitado && !res.data.eliminado);
+        const enModoToken = !document.getElementById('seccionLoginToken')?.classList.contains('hidden');
+        if (habilitado && !enModoToken) {
+          bloque.classList.remove('hidden');
+        } else {
+          bloque.classList.add('hidden');
+        }
+      } catch (_) {
+        bloque.classList.add('hidden');
+      }
+    }
+
+    function alternarModoLoginToken(activar) {
+      const bloquePass = document.getElementById('bloquePasswordAuth');
+      const btnSubmit = document.getElementById('btnSubmitEmailAuth');
+      const bloqueOpcion = document.getElementById('bloqueOpcionLoginToken');
+      const seccionToken = document.getElementById('seccionLoginToken');
+      const inputPass = document.getElementById('authPassword');
+      const inputCode = document.getElementById('authLoginTokenCode');
+      if (activar) {
+        if (bloquePass) bloquePass.classList.add('hidden');
+        if (btnSubmit) btnSubmit.classList.add('hidden');
+        if (bloqueOpcion) bloqueOpcion.classList.add('hidden');
+        if (seccionToken) seccionToken.classList.remove('hidden');
+        if (inputPass) inputPass.removeAttribute('required');
+        if (inputCode) inputCode.value = '';
+      } else {
+        if (bloquePass) bloquePass.classList.remove('hidden');
+        if (btnSubmit) btnSubmit.classList.remove('hidden');
+        if (seccionToken) seccionToken.classList.add('hidden');
+        if (inputPass) inputPass.setAttribute('required', 'required');
+        if (inputCode) inputCode.value = '';
+      }
+    }
+
+    async function solicitarCodigoLoginCorreo() {
+      const email = (document.getElementById('authEmail')?.value || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        mostrarToast('Ingrese primero su correo electrónico.', true);
+        return;
+      }
+      const btn = document.getElementById('btnEnviarCodigoLogin');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Enviando código...'; }
+      try {
+        const res = await window.apiClient.requestLoginCode(email);
+        if (res && res.status === 'success') {
+          mostrarToast(res.message || 'Código enviado a su correo (válido 15 min).', '✅');
+        } else {
+          mostrarToast((res && res.message) || 'No se pudo enviar el código.', true);
+        }
+      } catch (err) {
+        mostrarToast('Error solicitando código: ' + (err.message || err), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✉️ Reenviar código al correo'; }
+      }
+    }
+
+    async function verificarCodigoLoginCorreo() {
+      const email = (document.getElementById('authEmail')?.value || '').trim().toLowerCase();
+      const code = (document.getElementById('authLoginTokenCode')?.value || '').trim();
+      if (!email || !code || code.length < 6) {
+        mostrarToast('Ingrese su correo y el código de 6 dígitos.', true);
+        return;
+      }
+      const btn = document.getElementById('btnVerificarCodigoLogin');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Verificando...'; }
+      try {
+        const res = await window.apiClient.verifyLoginCode(email, code);
+        if (res && res.status === 'success' && res.user) {
+          if (typeof window.nodeSetAuthenticatedUser === 'function') {
+            await window.nodeSetAuthenticatedUser(res.user);
+          }
+          cerrarModalAuth();
+          mostrarToast('¡Sesión iniciada correctamente!', '✅');
+        } else {
+          mostrarToast((res && res.message) || 'Código inválido o expirado.', true);
+        }
+      } catch (err) {
+        mostrarToast('Error verificando código: ' + (err.message || err), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Ingresar con código'; }
+      }
     }
 
     function gestionarAuthUsuario() {
@@ -8100,6 +8412,9 @@
             }
             if (miDoc.codigoCarnet) usuarioActual.codigoCarnet = miDoc.codigoCarnet;
             if (miDoc.tokenPerfil) usuarioActual.tokenPerfil = miDoc.tokenPerfil;
+            if (miDoc.loginPorTokenHabilitado !== undefined) {
+              usuarioActual.loginPorTokenHabilitado = !!miDoc.loginPorTokenHabilitado;
+            }
             if (miDoc.bloqueado !== undefined) usuarioActual.bloqueado = miDoc.bloqueado;
             if (miDoc.bloqueadoHasta !== undefined) usuarioActual.bloqueadoHasta = miDoc.bloqueadoHasta;
           }
@@ -8218,6 +8533,19 @@
           if (d.tiempoRetencionMinutos !== undefined) parametrosSistema.tiempoRetencionMinutos = Number(d.tiempoRetencionMinutos);
           if (d.tiempoAnticipacionEsperaMinutos !== undefined) parametrosSistema.tiempoAnticipacionEsperaMinutos = Number(d.tiempoAnticipacionEsperaMinutos);
           if (d.tiempoGraciaIngresoMinutos !== undefined) parametrosSistema.tiempoGraciaIngresoMinutos = Number(d.tiempoGraciaIngresoMinutos);
+          if (d.loginTokenValidezSegundos !== undefined && !isNaN(Number(d.loginTokenValidezSegundos))) {
+            parametrosSistema.loginTokenValidezSegundos = Math.max(10, Math.min(7200, Number(d.loginTokenValidezSegundos)));
+            parametrosSistema.loginTokenValidezMMSS = formatearSegundosAMMSS(parametrosSistema.loginTokenValidezSegundos);
+          } else if (d.loginTokenValidezMMSS) {
+            const pSeg = parsearMMSSASegundos(String(d.loginTokenValidezMMSS));
+            if (!isNaN(pSeg)) {
+              parametrosSistema.loginTokenValidezSegundos = Math.max(10, Math.min(7200, pSeg));
+              parametrosSistema.loginTokenValidezMMSS = formatearSegundosAMMSS(parametrosSistema.loginTokenValidezSegundos);
+            }
+          }
+          if (d.loginTokenMaxIntentos !== undefined && !isNaN(Number(d.loginTokenMaxIntentos))) {
+            parametrosSistema.loginTokenMaxIntentos = Math.max(1, Math.min(10, Number(d.loginTokenMaxIntentos)));
+          }
           if (d.modalidadTarifaDefault) parametrosSistema.modalidadTarifaDefault = d.modalidadTarifaDefault;
           if (d.tarifaPorHoraDefault !== undefined) parametrosSistema.tarifaPorHoraDefault = Number(d.tarifaPorHoraDefault);
           if (d.tarifaPorTurnoDefault !== undefined) parametrosSistema.tarifaPorTurnoDefault = Number(d.tarifaPorTurnoDefault);
@@ -8412,6 +8740,32 @@
       if (rolesEscSeleccionados.length === 0) rolesEscSeleccionados.push('SUPER_ADMIN');
       parametrosSistema.rolesEscanearQR = rolesEscSeleccionados;
 
+      // 9. Parámetros de inicio de sesión con token (OTP)
+      const inpTokVal = document.getElementById('adminInputLoginTokenValidezMMSS');
+      if (inpTokVal) {
+        const parsedSeg = parsearMMSSASegundos(inpTokVal.value);
+        if (isNaN(parsedSeg)) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'Formato inválido',
+            text: 'El tiempo de validez del token debe tener formato mm:ss (ejemplo: 15:00).',
+            confirmButtonColor: '#ED1C27'
+          });
+          return;
+        }
+        const segClamped = Math.max(10, Math.min(7200, Math.round(parsedSeg)));
+        parametrosSistema.loginTokenValidezSegundos = segClamped;
+        parametrosSistema.loginTokenValidezMMSS = formatearSegundosAMMSS(segClamped);
+        inpTokVal.value = parametrosSistema.loginTokenValidezMMSS;
+      }
+      const inpTokInt = document.getElementById('adminInputLoginTokenMaxIntentos');
+      if (inpTokInt) {
+        parametrosSistema.loginTokenMaxIntentos = Math.max(1, Math.min(10, Math.round(Number(inpTokInt.value) || 5)));
+        inpTokInt.value = parametrosSistema.loginTokenMaxIntentos;
+      }
+      actualizarLabelValidezToken();
+      actualizarTextosPoliticaTokenEnUI();
+
       mostrarToast('Guardando otros parámetros en MariaDB...', '⏳');
 
       if (isFirebaseActive && db) {
@@ -8428,6 +8782,9 @@
             tiempoRetencionMinutos: parametrosSistema.tiempoRetencionMinutos,
             tiempoAnticipacionEsperaMinutos: parametrosSistema.tiempoAnticipacionEsperaMinutos,
             tiempoGraciaIngresoMinutos: parametrosSistema.tiempoGraciaIngresoMinutos,
+            loginTokenValidezMMSS: parametrosSistema.loginTokenValidezMMSS,
+            loginTokenValidezSegundos: parametrosSistema.loginTokenValidezSegundos,
+            loginTokenMaxIntentos: parametrosSistema.loginTokenMaxIntentos,
             horaLiberacionManana: parametrosSistema.horaLiberacionManana,
             diasAnticipacionReserva: parametrosSistema.diasAnticipacionReserva,
             diasPenalizacionAusente: parametrosSistema.diasPenalizacionAusente,
@@ -14237,6 +14594,23 @@
         const inpGra = document.getElementById('adminInputTiempoGraciaMinutos');
         if (inpGra) parametrosSistema.tiempoGraciaIngresoMinutos = Math.max(5, Math.min(120, Number(inpGra.value) || 30));
 
+        const inpTokValAll = document.getElementById('adminInputLoginTokenValidezMMSS');
+        if (inpTokValAll) {
+          const parsedAll = parsearMMSSASegundos(inpTokValAll.value);
+          if (!isNaN(parsedAll)) {
+            parametrosSistema.loginTokenValidezSegundos = Math.max(10, Math.min(7200, Math.round(parsedAll)));
+            parametrosSistema.loginTokenValidezMMSS = formatearSegundosAMMSS(parametrosSistema.loginTokenValidezSegundos);
+            inpTokValAll.value = parametrosSistema.loginTokenValidezMMSS;
+          }
+        }
+        const inpTokIntAll = document.getElementById('adminInputLoginTokenMaxIntentos');
+        if (inpTokIntAll) {
+          parametrosSistema.loginTokenMaxIntentos = Math.max(1, Math.min(10, Math.round(Number(inpTokIntAll.value) || 5)));
+          inpTokIntAll.value = parametrosSistema.loginTokenMaxIntentos;
+        }
+        actualizarLabelValidezToken();
+        actualizarTextosPoliticaTokenEnUI();
+
         const inpDiasAnt = document.getElementById('adminInputDiasAnticipacion');
         if (inpDiasAnt) parametrosSistema.diasAnticipacionReserva = Math.max(1, Math.min(30, Number(inpDiasAnt.value) || 1));
 
@@ -14283,6 +14657,9 @@
               tiempoRetencionMinutos: parametrosSistema.tiempoRetencionMinutos,
               tiempoAnticipacionEsperaMinutos: parametrosSistema.tiempoAnticipacionEsperaMinutos,
               tiempoGraciaIngresoMinutos: parametrosSistema.tiempoGraciaIngresoMinutos,
+              loginTokenValidezMMSS: parametrosSistema.loginTokenValidezMMSS,
+              loginTokenValidezSegundos: parametrosSistema.loginTokenValidezSegundos,
+              loginTokenMaxIntentos: parametrosSistema.loginTokenMaxIntentos,
               diasAnticipacionReserva: parametrosSistema.diasAnticipacionReserva,
               rolesValidarComprobantes: parametrosSistema.rolesValidarComprobantes,
               rolesEscanearQR: parametrosSistema.rolesEscanearQR,

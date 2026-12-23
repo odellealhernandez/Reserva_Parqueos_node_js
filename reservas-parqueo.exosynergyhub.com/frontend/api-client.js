@@ -437,6 +437,30 @@ window.apiClient = {
             headers: this.getAuthHeaders(),
             body: JSON.stringify({ password, confirmWord })
         });
+    },
+
+    // Inicio de sesión mediante código único (OTP 15 min, un solo uso, sin enlaces)
+    requestLoginCode: async function (email) {
+        const response = await fetch(`${API_BASE_URL}/auth/request-login-code`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        return await response.json();
+    },
+
+    verifyLoginCode: async function (email, code) {
+        const response = await fetch(`${API_BASE_URL}/auth/verify-login-code`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, code })
+        });
+        const data = await response.json();
+        if (data.status === 'success' && data.token && data.user) {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+        }
+        return data;
     }
 };
 

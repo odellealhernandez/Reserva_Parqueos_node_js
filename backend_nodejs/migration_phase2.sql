@@ -28,3 +28,11 @@ WHERE `estadoActivacion` IS NULL OR `estadoActivacion` = '';
 UPDATE `users`
 SET `identificacionNorm` = NULLIF(REGEXP_REPLACE(UPPER(TRIM(`identificacion`)), '[^A-Z0-9]', ''), '')
 WHERE `identificacion` IS NOT NULL AND TRIM(`identificacion`) <> '';
+
+-- Columnas para inicio de sesión por código único (OTP 15 min, un solo uso, exclusivo del usuario)
+ALTER TABLE `users`
+  ADD COLUMN IF NOT EXISTS `loginPorTokenHabilitado` TINYINT(1) NOT NULL DEFAULT 0 AFTER `fechaActivacion`,
+  ADD COLUMN IF NOT EXISTS `loginTokenHash` VARCHAR(255) NULL AFTER `loginPorTokenHabilitado`,
+  ADD COLUMN IF NOT EXISTS `loginTokenExpira` DATETIME NULL AFTER `loginTokenHash`,
+  ADD COLUMN IF NOT EXISTS `loginTokenUsado` TINYINT(1) NOT NULL DEFAULT 0 AFTER `loginTokenExpira`,
+  ADD COLUMN IF NOT EXISTS `loginTokenIntentos` INT NOT NULL DEFAULT 0 AFTER `loginTokenUsado`;

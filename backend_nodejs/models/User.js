@@ -94,6 +94,29 @@ const User = sequelize.define('User', {
         type: DataTypes.DATE,
         allowNull: true
     },
+    loginPorTokenHabilitado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
+    loginTokenHash: {
+        type: DataTypes.STRING(255),
+        allowNull: true
+    },
+    loginTokenExpira: {
+        type: DataTypes.DATE,
+        allowNull: true
+    },
+    loginTokenUsado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
+    loginTokenIntentos: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0
+    },
     eliminado: {
         type: DataTypes.BOOLEAN,
         defaultValue: false
